@@ -1,0 +1,28 @@
+# Cormier RMS — Base de données
+
+Schéma : `apps/backend/prisma/schema.prisma` (PostgreSQL 16, Prisma 6, 132 modèles NodeDR).
+
+## Modèles NodeDR réutilisés
+| Domaine | Modèles |
+|---|---|
+| Tenancy | Restaurant (`currency`), Branch |
+| Salle | Floor, Table (optionnelle sur la commande) |
+| Commandes | Order (`tableId?`, `customerId?`, `orderNumber` AAAAMMJJ-NNN unique par branche), OrderItem, Payment (`PaymentMethod`) |
+| Clients | Customer (`walletBalance`), CustomerAddress, GiftCard, PointsLedger |
+| Cuisine | KotTicket (`KotStatus`), stations |
+| Stock | StockLocation, StockBatch, StockTransfer, ProductRecipe, Preparation, ProductionRun |
+| Caisse | CashClosing (unique `branchId + businessDate`) |
+
+## Extensions Cormier prévues (à valider avant migration)
+Conventions : migrations nommées `*_cormier_<sujet>`, ajouts plutôt que modifications de colonnes existantes, montants `Decimal(14,2)`, taux `Decimal(18,8)`.
+
+- **Customer** : `customerType` (WALK_IN, HOTEL_GUEST, REGULAR, CORPORATE, PERSONAL_CREDIT, EMPLOYEE, VIP, JBS_COURTESY), `roomNumber`, `idDocumentType`, `idDocumentLast4` (jamais le numéro complet en clair hors champ chiffré), `externalPmsId`.
+- **ServiceZone** : PLAGE, TERRASSE, RESTAURANT, BAR, CHAMBRE (configurable) ; `Order.zoneId`, historique `OrderZoneChange`.
+- **ExchangeRate** : `fromCurrency`, `toCurrency`, `rate`, `effectiveAt`, `setBy`.
+- **Payment** : `currency`, `amountOriginal`, `exchangeRate`, `amountBase` (HTG).
+- **CreditAccount** : `type` (PERSONAL, CORPORATE, ROOM, JBS, PREPAID), `customerId`/`companyName`, `limit`, `balance`, `openedAt`, `dueAt`, `responsibleUserId`, `status` ; **CreditAccountEntry** (charge, paiement, ajustement).
+- **TaxExemption** : `orderId`/`orderItemId`, `taxType` (TCA, SERVICE_CHARGE), `originalAmount`, `removedAmount`, `reason`, `comment`, `userId`, `approvedById`.
+- **CashSession** : caisse, caissier, shift, fonds et comptages par devise (remplace l'unicité branche/jour pour Cormier).
+- **InternalRequest** + lignes : workflow Draft → Received.
+
+Le détail sera ajouté ici à chaque migration.
