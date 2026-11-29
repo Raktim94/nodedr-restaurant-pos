@@ -48,3 +48,50 @@ export const ownPinSchema = staffPinSchema.extend({
   currentPassword: z.string().min(1),
 });
 export type OwnPinDto = z.infer<typeof ownPinSchema>;
+
+// --- POS V15 (étape 2) ------------------------------------------------------
+
+export const CORMIER_CUSTOMER_TYPES = [
+  "passage",
+  "heberge",
+  "regulier",
+  "entreprise",
+  "credit",
+  "employe",
+  "vip",
+  "jbs",
+  "prepaid",
+] as const;
+
+export const posCustomerCreateSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  phone: z.string().trim().max(30).optional(),
+  type: z.enum(CORMIER_CUSTOMER_TYPES).default("passage"),
+  room: z.string().trim().max(10).optional(),
+  idDocType: z.string().trim().max(30).optional(),
+  idDocNumber: z.string().trim().max(40).optional(),
+  creditLimit: z.number().nonnegative().max(10_000_000).optional(),
+});
+export type PosCustomerCreateDto = z.infer<typeof posCustomerCreateSchema>;
+
+export const posRoundSchema = z.object({
+  clientRequestId: z.string().trim().min(8).max(80),
+  hold: z.boolean().default(false),
+  zone: z.string().trim().max(60).optional(),
+  items: z
+    .array(
+      z.object({
+        pid: z.string().min(1),
+        q: z.number().int().positive().max(500),
+        note: z.string().trim().max(200).optional(),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+export type PosRoundDto = z.infer<typeof posRoundSchema>;
+
+export const posTicketStatusSchema = z.object({
+  status: z.enum(["Accepted", "Preparing", "Ready", "Served"]),
+});
+export type PosTicketStatusDto = z.infer<typeof posTicketStatusSchema>;

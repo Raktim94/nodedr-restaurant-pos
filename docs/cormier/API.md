@@ -31,6 +31,15 @@ Les commandes renvoient `serviceZone` (`id`, `name`, …) dans la liste des comm
 | POST/DELETE | `/api/v1/cormier/staff/:userId/pin` | `users.manage` | Définir/retirer le PIN d'un collègue (pas le sien) |
 | POST | `/api/v1/cormier/me/pin` | Session, 5/min | `{currentPassword, pin}` |
 
+### POS V15.7 (étape 2, D-013) — `?branchId=` obligatoire
+| Méthode | Route | Accès | Rôle |
+|---|---|---|---|
+| GET | `/api/v1/cormier/pos/bootstrap` | Session | Catalogue, zones, clients (pièce masquée sans `customers.manage`), fiches ouvertes avec tournées et totaux serveur, tickets KDS, taux |
+| POST | `/api/v1/cormier/pos/customers` | `orders.create` | Nouveau client + profil Cormier (code attribué) ; audit sans numéro de pièce |
+| POST | `/api/v1/cormier/pos/customers/:id/rounds` | `orders.create` | Tournée `{clientRequestId, hold, zone?, items[{pid,q,note?}]}` ; même clé = pas de doublon ; sans Hold → lignes + tickets |
+| POST | `/api/v1/cormier/pos/rounds/:id/launch` | `orders.create` | Lance un Hold (idempotent) |
+| POST | `/api/v1/cormier/pos/tickets/:id/status` | `kds.manage` | `{status: Accepted|Preparing|Ready|Served}` via la machine d'états NodeDR |
+
 ## Endpoints Cormier prévus
 | Méthode | Route | Rôle |
 |---|---|---|

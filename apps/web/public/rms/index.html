@@ -775,7 +775,7 @@ const salePrice=l=>l.unitPrice??PB[l.pid].p;
 const lineAmt=l=>l.void||l.comp?0:salePrice(l)*l.q;
 const rTot=r=>r.items.reduce((x,l)=>x+lineAmt(l),0);
 const hasHold=a=>a.rounds.some(r=>r.hold&&r.items.some(l=>!l.void));
-const totals=a=>{const ls=a.rounds.filter(r=>!r.hold).flatMap(r=>r.items);if(a.otype==='staff'){const v=ls.filter(l=>!l.void).reduce((x,l)=>x+salePrice(l)*l.q,0),paid=a.pays.reduce((x,p)=>x+p.htg,0);return{s:0,comp:v,disc:0,net:0,sc:0,tx:0,tip:0,tot:0,paid,due:-paid}}const s=ls.reduce((x,l)=>x+lineAmt(l),0);const comp=ls.filter(l=>l.comp&&!l.void).reduce((x,l)=>x+salePrice(l)*l.q,0);
+const totals=a=>{if(typeof LIVE!=='undefined'&&LIVE&&a.tt)return a.tt;const ls=a.rounds.filter(r=>!r.hold).flatMap(r=>r.items);if(a.otype==='staff'){const v=ls.filter(l=>!l.void).reduce((x,l)=>x+salePrice(l)*l.q,0),paid=a.pays.reduce((x,p)=>x+p.htg,0);return{s:0,comp:v,disc:0,net:0,sc:0,tx:0,tip:0,tot:0,paid,due:-paid}}const s=ls.reduce((x,l)=>x+lineAmt(l),0);const comp=ls.filter(l=>l.comp&&!l.void).reduce((x,l)=>x+salePrice(l)*l.q,0);
 const disc=a.disc?Math.min(s,a.disc.type==='pct'?s*a.disc.v/100:a.disc.v):0;const net=s-disc;const sc=a.ex?.sc?0:net*SC;const tx=a.ex?.tca?0:(net+sc)*TCA;const tip=a.tip||0;const tot=net+sc+tx+tip;const paid=a.pays.reduce((x,p)=>x+p.htg,0);return{s,comp,disc,net,sc,tx,tip,tot,paid,due:tot-paid}};
 const ORD=['Hold','New','Accepted','Preparing','Ready','Served'];
 const ticketState=no=>{const r=Object.values(A).flatMap(a=>a.rounds).find(r=>r.no===no);if(r?.items.length&&r.items.every(l=>l.void))return'Cancelled';if(r?.hold)return'Hold';const ts=T.filter(x=>x.no===no&&x.status!=='Cancelled'&&x.status!=='Hold');if(!ts.length)return'—';return ORD[Math.min(...ts.map(x=>ORD.indexOf(x.status)))]};
@@ -1367,7 +1367,7 @@ $('#meAv').textContent=ini(me.name);$('#meName').textContent=me.name;$('#meRole'
 const sr=SRC[r];
 $('#status').innerHTML=`<span><i></i>Prototype local</span><span><i></i>Sauvegarde Contabo · simulation</span><span><i></i>Epson cuisine · simulation</span><span><i></i>Bixolon caisse · simulation</span><span><i class="${CASH.open?'':'w'}"></i>Caisse 1 ${CASH.open?'ouverte':'fermée'}</span><span><i></i>${Object.keys(CLOCK).length} en service</span><span><i class="w"></i>ASI PMS · simulation ${pmsAt} · 2 charges en file</span><span>1 USD = ${RATE} HTG</span><span style="margin-left:auto">Base NodeDR <code>${sr[0]}</code> · ${sr[1]==='NEW'?'nouveau':sr[1]==='MODIFICATION'?'modifié pour Cormier':'configuration'}</span>`;
 const mods=ROLE().mods,bk=[ROLE().home,...['pos','kds','orders','inventory','cash','overview','customers'].filter(m=>mods.includes(m)&&m!==ROLE().home)].slice(0,4);
-if(!['direction','admin'].includes(me.role))$('#status').innerHTML=`<span><i></i>Poste de démonstration</span><span>${esc(ROLE().n)}</span><span>${r==='kds'?(me.role==='barman'?'Station Bar':'Station Cuisine'):t(r)}</span>`;
+if(!['direction','admin'].includes(me.role))$('#status').innerHTML=`<span><i></i>${LIVE?esc(liveStation?.station?.name||'Cormier RMS'):'Poste de démonstration'}</span><span>${esc(ROLE().n)}</span><span>${r==='kds'?(me.role==='barman'?'Station Bar':'Station Cuisine'):t(r)}</span>`;
 $('#bnav').innerHTML=bk.map(k=>`<a href="#${k}" class="${k===r?'on':''}">${ico(k)}${SHORT[k]||t(k)}</a>`).join('')+`<button data-a="navdrawer">${ico('more')}Plus</button>`;badge()}
 const drawerDesktop=matchMedia('(min-width:901px)');let drawerPinned=false;try{drawerPinned=localStorage.getItem('cormier-drawer-pinned')==='true'}catch{}
 const drawerDocked=()=>!!me&&drawerDesktop.matches&&drawerPinned&&!posFocus&&ALL.filter(allowed).length>1;
@@ -1768,6 +1768,8 @@ if(e.target.id==='ptip'&&pay){pay.tip=Math.max(0,+e.target.value||0);modal(payHT
 if(e.target.id==='lang'){lang=e.target.value;document.documentElement.lang=lang;render()}});
 document.addEventListener('submit',e=>{const f=e.target;if(f.id==='fsup')return;e.preventDefault();approvalSource={form:{id:f.id,v:f.dataset.v||'',h:f.dataset.h||'',u:f.dataset.u||''},action:e.submitter?.dataset.k||'',fields:approvalFields(f)};
 if(f.id==='fliveadm'||f.id==='fliveenroll'||f.id==='fliveownpin'){liveSubmit(f);return}
+if(LIVE&&f.id==='fc'){livePosSubmit(f);return}
+if(LIVE&&LIVE_PENDING_FORMS.includes(f.id)){livePending();return}
 if(f.id==='fask'){const v=String($('#askv')?.value??'').trim();if(!v)return toast('Valeur obligatoire.');const cb=askCb;askCb=null;close();if(cb)cb(v);return}
 if(f.id==='faccess'){if(!managementUser(me))return;const u=USERS.find(x=>x.id===f.dataset.v);if(!u)return;if(!canEditAccess(u))return toast('Modification non autorisée : propres droits, ou profil Direction/Admin réservé à la Direction.');const mods={},caps={},base=ROLES[u.role],reason=$('#accessReason').value.trim();if(!reason)return toast('Motif obligatoire.');for(const m of ALL){if(['team','overview'].includes(m))continue;const value=!!$('#access_mod_'+m)?.checked;if(value!==base.mods.includes(m))mods[m]=value}for(const c of Object.keys(CAPS)){const value=!!$('#access_cap_'+c)?.checked;if(value!==base.caps.includes(c))caps[c]=value}if(!managementUser(u)&&!ALL.some(m=>!['team','overview'].includes(m)&&(mods[m]??base.mods.includes(m))))return toast('Conserver au moins un module pour cet employé.');const all=accessStore(),prev=all[u.id]||{},before=accessSummary(prev),current=effectiveRole(u).caps,pending=me.role==='direction'?[]:SENSITIVE_CAPS.filter(c=>caps[c]===true&&!current.includes(c));for(const c of pending){if(prev.caps&&Object.hasOwn(prev.caps,c))caps[c]=prev.caps[c];else delete caps[c]}all[u.id]={mods,caps,by:me.name,at:new Date().toISOString(),reason};if(!localWrite(USER_ACCESS_KEY,all))return toast('Enregistrement impossible.');audit('Permissions individuelles modifiées',u.name,reason+' · Avant : '+before+' → Après : '+accessSummary(all[u.id]));if(pending.length){refreshAuth();const q={id:'AUT-'+String(authSeq++).padStart(4,'0')+'-'+uidPart().slice(0,8),uid:me.id,name:me.name,role:ROLE().n,label:'Accès sensible',cap:'approve',mod:null,key:'access:'+u.id,detail:u.name+' · '+pending.map(c=>CAPS[c]).join(', ')+' · '+reason,time:hm(),deviceId:DEVICE_ID,deviceName:registry()[DEVICE_ID]?.name||defaultDeviceName,sessionId:currentSession?.id||null,status:'pending',accessPlan:{target:u.id,caps:pending,reason}};AUTH_REQUESTS.unshift(q);saveAuth();audit('Autorisation demandée',q.id,q.label+' · '+q.detail);badge()}close();render();toast('Accès de '+esc(u.name)+' enregistrés.'+(pending.length?' Droits sensibles envoyés à la Direction pour validation : '+esc(pending.map(c=>CAPS[c]).join(', '))+'.':''));return}
 if(f.id==='fstockrule'){if(!can('price'))return;const p=PB[f.dataset.v],type=$('#ruleType').value,reason=$('#ruleReason').value.trim(),lines=[];for(let i=0;$('#rk'+i);i++){const id=$('#rk'+i).value,q=Number($('#rv'+i).value);if(id||q){if(!IB[id]||!Number.isFinite(q)||q<=0)return toast('Ingrédient ou quantité invalide.');lines.push([id,q])}}if(!p||!reason||!['recipe','direct','none'].includes(type)||type==='recipe'&&!lines.length||type==='direct'&&lines.length!==1)return toast('Règle incomplète.');p.stockRule=type;if(type==='none')delete R[p.id];else R[p.id]=lines;audit('Règle de stock modifiée',p.id,type+' · '+reason);close();render();return}
@@ -1818,11 +1820,12 @@ window.addEventListener('hashchange',()=>{if(me)render()});
 setInterval(()=>{if(me&&route()==='kds')render()},60000);
 setInterval(()=>{if(!me&&$('#signinClock')){$('#signinClock').textContent=hm();$('#signinDate').textContent=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}},1000);
 // Browser-only demo persistence. This is not a multi-device database or a security boundary.
-const DEMO_STATE_KEY='cormier-rms-v15-business-demo-02',voidApplied=[];
+const DEMO_STATE_KEY=LIVE?'cormier-rms-live-local-01':'cormier-rms-v15-business-demo-02',voidApplied=[];
 let lastDemoState=null,restoringDemo=false;
-function demoState(){return {v:2,C,A,T,INV,P,R,REQ,MOV,DED,WASTE,VOID_REVIEW,CLOSED,PAYLOG,CASH,CL,PREP,PRODLOG,TPEND,TLOG,RECV,CLOCK,PRQ,PO,NOTIF,voidApplied,ordNo,tid,fno,prodSeq,trSeq};}
+function demoState(){if(LIVE){const s=demoStateAll();for(const k of LIVE_SERVER_KEYS)delete s[k];return s}return demoStateAll()}
+function demoStateAll(){return {v:2,C,A,T,INV,P,R,REQ,MOV,DED,WASTE,VOID_REVIEW,CLOSED,PAYLOG,CASH,CL,PREP,PRODLOG,TPEND,TLOG,RECV,CLOCK,PRQ,PO,NOTIF,voidApplied,ordNo,tid,fno,prodSeq,trSeq};}
 function persistDemoState(){if(restoringDemo)return true;const raw=JSON.stringify(demoState());if(raw===lastDemoState)return true;try{localStorage.setItem(DEMO_STATE_KEY,raw);lastDemoState=raw;return true}catch{toast('Stockage local indisponible : la démonstration ne sera pas conservée.');return false}}
-function restoreDemoState(raw=undefined){if(raw===undefined){try{raw=localStorage.getItem(DEMO_STATE_KEY)}catch{return false}}if(!raw||raw===lastDemoState)return false;let s;try{s=JSON.parse(raw)}catch{return false}if(s.v!==2)return false;const arrays={C,T,INV,P,REQ,MOV,DED,WASTE,VOID_REVIEW,CLOSED,PAYLOG,CL,PREP,PRODLOG,TPEND,TLOG,RECV,PRQ,PO,NOTIF,voidApplied};const objects={A,R,CASH,CLOCK};if(!Object.keys(arrays).every(k=>Array.isArray(s[k]))||!Object.keys(objects).every(k=>s[k]&&typeof s[k]==='object'))return false;restoringDemo=true;try{for(const [k,a] of Object.entries(arrays))a.splice(0,a.length,...s[k]);for(const [k,a] of Object.entries(objects)){for(const id of Object.keys(a))delete a[id];Object.assign(a,s[k])}for(const id of Object.keys(IB))delete IB[id];for(const row of INV)IB[row.id]=row;for(const id of Object.keys(PB))delete PB[id];for(const item of P)PB[item.id]=item;({ordNo,tid,fno,prodSeq,trSeq}=s);if(sel&&!A[sel])sel=null;lastDemoState=raw;return true}finally{restoringDemo=false}}
+function restoreDemoState(raw=undefined){if(raw===undefined){try{raw=localStorage.getItem(DEMO_STATE_KEY)}catch{return false}}if(!raw||raw===lastDemoState)return false;let s;try{s=JSON.parse(raw)}catch{return false}if(s.v!==2)return false;const arrays={C,T,INV,P,REQ,MOV,DED,WASTE,VOID_REVIEW,CLOSED,PAYLOG,CL,PREP,PRODLOG,TPEND,TLOG,RECV,PRQ,PO,NOTIF,voidApplied};const objects={A,R,CASH,CLOCK};if(LIVE){for(const k of LIVE_SERVER_KEYS){delete arrays[k];delete objects[k]}}if(!Object.keys(arrays).every(k=>Array.isArray(s[k]))||!Object.keys(objects).every(k=>s[k]&&typeof s[k]==='object'))return false;restoringDemo=true;try{for(const [k,a] of Object.entries(arrays))a.splice(0,a.length,...s[k]);for(const [k,a] of Object.entries(objects)){for(const id of Object.keys(a))delete a[id];Object.assign(a,s[k])}for(const id of Object.keys(IB))delete IB[id];for(const row of INV)IB[row.id]=row;for(const id of Object.keys(PB))delete PB[id];for(const item of P)PB[item.id]=item;if(LIVE)({tid,prodSeq,trSeq}=s);else({ordNo,tid,fno,prodSeq,trSeq}=s);if(sel&&!A[sel])sel=null;lastDemoState=raw;return true}finally{restoringDemo=false}}
 window.addEventListener('storage',e=>{if(e.key===DEMO_STATE_KEY&&restoreDemoState(e.newValue)&&me){if(!$('#modal').classList.contains('on'))render();badge()}});
 
 /* ===================== PONT API · étape 1 : connexion réelle (postes enregistrés + PIN, D-007) =====================
@@ -1836,7 +1839,7 @@ const liveUser=u=>({id:u.id,name:u.name,role:ROLE_MAP[u.roleName]||'serveur',rol
 const liveRoleLabel=u=>ROLES[ROLE_MAP[u.roleName]||'serveur']?.n||u.roleName;
 async function liveBoot(){try{const m=await api('/auth/me');if(m?.user)return liveEnter(m.user)}catch{}await liveShowStation()}
 async function liveShowStation(msg=''){livePinUser=null;livePin='';liveMsg=msg;try{liveStation=await api('/cormier/stations/current');USERS.splice(0,USERS.length,...liveStation.staff.map(liveUser));liveMode='staff'}catch(e){liveStation=null;liveMode=e.code==='STATION_REVOKED'?'revoked':'enroll'}showLogin()}
-function liveEnter(u){const x=liveUser(u),i=USERS.findIndex(y=>y.id===x.id);if(i<0)USERS.push(x);else USERS[i]=x;liveAdmin=null;login(USERS.find(y=>y.id===x.id),'auto')}
+async function liveEnter(u){const x=liveUser(u),i=USERS.findIndex(y=>y.id===x.id);if(i<0)USERS.push(x);else USERS[i]=x;liveAdmin=null;liveUserPerms=u.permissions||[];try{await liveLoad()}catch(e){toast('Données du serveur indisponibles : '+esc(e.message))}login(USERS.find(y=>y.id===x.id),'auto');livePoll()}
 async function liveLogout(){try{await api('/auth/logout',{method:'POST'})}catch{}await liveShowStation()}
 const liveBrand=()=>`<div class="signin-brand"><img src="logo-mark.png" alt="Cormier Plage Resort"><div><b>Cormier RMS</b><small>Restaurant Management System</small></div></div>`;
 const liveClock=()=>{const d=new Date();return`<div class="signin-clock" id="signinClock">${hm()}</div><div class="signin-date" id="signinDate">${d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div>`};
@@ -1868,6 +1871,46 @@ liveOpenApp:()=>{if(liveAdmin)liveEnter(liveAdmin)},
 livePins:async()=>{try{liveStaff=await api('/cormier/staff')}catch(e){liveMsg=e.message;liveStaff=null}showLogin()},
 liveSetPin:v=>{const u=liveStaff?.find(x=>x.id===v);if(!u||u.id===liveAdmin?.id)return;askText('Nouveau code PIN pour '+u.name+' (4 à 8 chiffres)',async pin=>{if(!/^\d{4,8}$/.test(pin))return toast('Le code PIN doit contenir 4 à 8 chiffres.');try{await api('/cormier/staff/'+encodeURIComponent(u.id)+'/pin',{method:'POST',body:{pin}});toast('Code PIN défini pour '+esc(u.name));liveStaff=await api('/cormier/staff')}catch(e){toast(esc(e.message))}showLogin()},{type:'pin'})}
 });
+
+/* ===================== PONT API · étape 2 : POS (catalogue, clients, fiches, envoi/Hold, KDS) =====================
+   Le serveur est la référence : catalogue, clients, fiches ouvertes, tournées (CMD), tickets KDS et totaux.
+   Le panier reste sur le poste jusqu'à l'envoi. Les actions pas encore branchées n'enregistrent rien. */
+const LIVE_SERVER_KEYS=['C','A','T','P','CLOSED'];
+const LIVE_PENDING_ACTS=['pay','closeacc','disc','dpre','dremove','taxex','rvoid','xfer','paycredit','take','proom','newcr','crpay','spay','pmssync'];
+const LIVE_PENDING_FORMS=['fl','frv','fx','fdisc','ftx','fxa','frf','fcp','fcr'];
+let liveBranchId=null,liveUserPerms=[],livePollTimer=null,liveBusy=false;
+const liveRid=()=>(globalThis.crypto?.randomUUID?.()||uidPart()+'-'+uidPart()+'-'+Date.now().toString(36));
+const livePending=()=>toast('Cette action n’est pas encore reliée au serveur : rien n’a été enregistré.');
+async function liveBranch(){if(liveBranchId)return liveBranchId;if(!liveStation){try{liveStation=await api('/cormier/stations/current')}catch{}}liveBranchId=liveStation?.station?.branchId||null;if(!liveBranchId){const b=await api('/branches');liveBranchId=b?.[0]?.id||null}if(!liveBranchId)throw new Error('Aucun établissement accessible');return liveBranchId}
+const livePos=async(path,opt)=>api('/cormier/pos'+path+(path.includes('?')?'&':'?')+'branchId='+encodeURIComponent(await liveBranch()),opt);
+function liveClear(){P.splice(0);for(const k of Object.keys(PB))delete PB[k];C.splice(0);for(const k of Object.keys(A))delete A[k];T.splice(0);CLOSED.splice(0);CREDLOG.splice(0);ROOMS.splice(0)}
+function liveApply(d){RATE=d.rates?.usd||RATE;for(const k of Object.keys(STN))delete STN[k];Object.assign(STN,d.stations||{});
+ P.splice(0,P.length,...d.menu);for(const k of Object.keys(PB))delete PB[k];P.forEach(p=>PB[p.id]=p);
+ ZONES.splice(0,ZONES.length,...d.zones);
+ const prevZone=Object.fromEntries(C.map(c=>[c.id,c.zone])),local={},carts={};
+ for(const [id,a] of Object.entries(A)){carts[id]={cart:a.cart||[],desiredAt:a.desiredAt,generalNote:a.generalNote,rid:a.rid};if(!d.accounts[id]&&!a.rounds.length)local[id]=a}
+ C.splice(0,C.length,...d.customers.map(c=>({...c,zone:c.zone||prevZone[c.id]||''})));
+ for(const k of Object.keys(A))delete A[k];Object.assign(A,local);
+ for(const [id,a] of Object.entries(d.accounts))A[id]={...a,...(carts[id]||{}),cart:carts[id]?.cart||[]};
+ T.splice(0,T.length,...d.tickets);
+ const nos=Object.values(A).flatMap(a=>a.rounds.map(r=>r.no));ordNo=Math.max(ordNo,...nos,0);
+ if(sel&&!A[sel]&&!CB(sel))sel=null}
+async function liveLoad(){liveApply(await livePos('/bootstrap'))}
+async function liveRefresh(){if(liveBusy)return;liveBusy=true;try{await liveLoad();if(me&&!$('#modal').classList.contains('on')&&!document.activeElement?.matches?.('input,textarea,select'))render()}catch{}finally{liveBusy=false}}
+function livePoll(){clearInterval(livePollTimer);livePollTimer=setInterval(()=>{if(me&&document.visibilityState==='visible')liveRefresh()},20000)}
+async function liveSend(hold){const a=A[sel],c=CB(sel);if(!a||!a.cart.length)return;a.rid=a.rid||liveRid();const cart=a.cart.slice();try{const r=await livePos('/customers/'+encodeURIComponent(sel)+'/rounds',{method:'POST',body:{clientRequestId:a.rid,hold,zone:c?.zone||ZONES[0]||undefined,items:cart.map(([pid,q,note])=>({pid,q,note:note||undefined}))}});a.cart=[];delete a.rid;a.desiredAt=null;a.generalNote='';await liveLoad();
+ if(hold)toast(`<b>CMD-${r.no}</b> conservée au POS · non envoyée à la cuisine ni au bar. Touchez « Lancer » lorsque le client est prêt.`);
+ else{const st=[...new Set(cart.map(([pid])=>PB[pid]?.st).filter(Boolean))];toast(`<b>CMD-${r.no}</b> envoyée<br>${st.map(s=>esc(STN[s]||s)).join('<br>')||'Sans préparation'}`)}
+ mp='menu';render()}catch(e){toast(e.status===409?'Envoi déjà enregistré.':'Envoi impossible : '+esc(e.message)+'. Le panier est conservé.')}}
+async function liveFire(v){const {r}=findLine(+v,0);if(!r||!r.hold||!r.id)return;try{await livePos('/rounds/'+encodeURIComponent(r.id)+'/launch',{method:'POST'});await liveLoad();close();toast(`CMD-${r.no} <b>lancée</b> vers les centres de préparation`);render()}catch(e){toast('Lancement impossible : '+esc(e.message))}}
+async function liveTicket(orig,v){const x=T.find(y=>y.id==v);if(!x)return;const nx={New:'Accepted',Accepted:'Preparing',Preparing:'Ready',Ready:'Served'}[x.status];if(!nx)return;try{await livePos('/tickets/'+encodeURIComponent(x.id)+'/status',{method:'POST',body:{status:nx}});orig(v);liveRefresh()}catch(e){toast('Statut non enregistré : '+esc(e.message));liveRefresh()}}
+async function livePosSubmit(f){if(f.id!=='fc')return;const name=$('#cn').value.trim();if(!name)return;if($('#cih').checked&&!$('#cit').value)return toast('Choisissez le type de pièce remise');const zone=$('#cz').value,type=$('#ct').value,doc=$('#cit').value&&$('#cin').value.trim();
+ try{const r=await livePos('/customers',{method:'POST',body:{name,phone:$('#cp').value.trim()||undefined,type,room:$('#cr').value||undefined,idDocType:doc?$('#cit').value:undefined,idDocNumber:doc?$('#cin').value.trim():undefined}});
+ await liveLoad();const c=CB(r.id);if(c){c.zone=zone;c.idHeld=$('#cih').checked&&!!doc}A[r.id]=A[r.id]||{opened:hm(),rounds:[],cart:[],pays:[],otype:pendingService,srv:STAFF().includes(me.name)?me.name:STAFF()[0]};sel=r.id;q='';close();toast(`Compte ouvert pour <b>${esc(name)}</b>`);mp='menu';go('pos')}catch(e){toast('Client non enregistré : '+esc(e.message))}}
+{const wrap=(name,fn)=>{const orig=ACT[name];if(orig)ACT[name]=(...a)=>LIVE?fn(orig,...a):orig(...a)};
+ wrap('send',()=>liveSend(false));wrap('hold',()=>liveSend(true));wrap('fire',(o,v)=>liveFire(v));wrap('tk',liveTicket);
+ LIVE_PENDING_ACTS.forEach(n=>wrap(n,()=>livePending()))}
+if(LIVE){liveClear();const l=document.querySelector('.demo-label');if(l)l.textContent='V15.7'}
 restoreDemoState();applyTicketVoidEvents();LIVE?liveBoot():showLogin();
 window.addEventListener('storage',e=>{if(e.key===USER_ACCESS_KEY&&me){close();render();syncApprovalPopup()}});
 }
