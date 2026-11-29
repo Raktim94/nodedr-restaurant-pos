@@ -221,9 +221,10 @@ export class OrdersController {
     @CurrentUser() user: SessionUser,
     @Query('branchId') branchId: string,
     @Query('tableId') tableId?: string,
+    @Query('customerId') customerId?: string,
   ) {
     await this.branchAccess.assertAccess(user.restaurantId, branchId);
-    return this.ordersService.listOpen(branchId, tableId);
+    return this.ordersService.listOpen(branchId, tableId, customerId);
   }
 
   @Auth('orders.create')

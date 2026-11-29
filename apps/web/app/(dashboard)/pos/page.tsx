@@ -1,8 +1,9 @@
 "use client";
 
 import { useStaffFormat } from "@/hooks/use-staff-format";
-import { ChevronLeft, MonitorSmartphone, ShoppingCart } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { ChevronLeft, MonitorSmartphone, ReceiptText, ShoppingCart } from "lucide-react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { StatusNote, useNoteToast } from "@/components/ui/status-note";
 import { publishDisplay } from "@/lib/customer-display";
@@ -14,6 +15,11 @@ import { CheckoutPanel } from "@/components/pos/checkout-panel";
 import { KitchenProgressWidget } from "@/components/pos/kitchen-progress-widget";
 import { ModifierPickerDialog } from "@/components/pos/modifier-picker-dialog";
 import { PosTablePicker } from "@/components/pos/pos-table-picker";
+import { GuestZonePicker } from "@/components/pos/guest-zone-picker";
+import { OrderZoneSelect } from "@/components/pos/order-zone-select";
+import { useCurrentUser } from "@/hooks/use-auth";
+import type { Customer } from "@/hooks/use-customers";
+import { useServiceZones } from "@/hooks/use-service-zones";
 import { ProductGrid } from "@/components/pos/product-grid";
 import { Card } from "@/components/ui/card";
 import { useBranch } from "@/hooks/use-branch";
@@ -28,7 +34,10 @@ import { useI18n } from "@/lib/i18n/context";
 import {
   useAddOrderItems,
   useCreateOrder,
+  useOpenOrdersForCustomer,
   useOpenOrdersForTable,
+  useOrder,
+  useUpdateOrder,
   type CreatedOrder,
   type OpenOrder,
 } from "@/hooks/use-orders";
@@ -59,7 +68,12 @@ function PosPageInner() {
   const floorsQuery = useFloors(branchId);
   const floors = floorsQuery.data;
   const tables = floors?.flatMap((f) => f.tables) ?? [];
-  const preselectedTableId = useSearchParams().get("tableId") ?? "";
+  const searchParams = useSearchParams();
+  const preselectedTableId = searchParams.get("tableId") ?? "";
+  // Cormier: /pos?orderId=... reopens an open bill (from the cashier's fiches) to add items.
+  const preselectedOrderId = searchParams.get("orderId") ?? "";
+  const router = useRouter();
+  const { data: me } = useCurrentUser();
 
   const [lines, setLines] = useState<CartLine[]>([]);
   const [orderType, setOrderType] = useState<PosOrderType>(preselectedTableId ? "DINE_IN" : "TAKEAWAY");
@@ -77,6 +91,15 @@ function PosPageInner() {
     setTableIdRaw(next);
   };
   const [selectedBillId, setSelectedBillId] = useState<string | null>(null);
+  // Cormier: customer-centric dine-in. The guest and the service zone replace the
+  // table as the way to find the bill; picking a table stays possible.
+  const [guestCustomer, setGuestCustomer] = useState<Customer | null>(null);
+  const [serviceZoneId, setServiceZoneId] = useState("");
+  const [guestReady, setGuestReady] = useState(false);
+  const [pickTable, setPickTable] = useState(false);
+  const [pinnedBill, setPinnedBill] = useState<OpenOrder | null>(null);
+  const zonesQuery = useServiceZones(branchId);
+  const zoneName = zonesQuery.data?.find((z) => z.id === serviceZoneId)?.name ?? "";
   const [pickerItem, setPickerItem] = useState<MenuItem | null>(null);
   const [activeOrder, setActiveOrder] = useState<CreatedOrder | null>(null);
   const [activeCustomer, setActiveCustomer] = useState<OpenOrder["customer"]>(null);
@@ -89,6 +112,32 @@ function PosPageInner() {
     if (preselectedTableId && !activeOrder) {
       setOrderType("DINE_IN");
       setTableId(preselectedTableId);
+    }
+  }
+  // Cormier: the cashier starts from the open fiches, not the menu (?menu=1 opens the menu).
+  const isCashier = me?.user.roleName === "CASHIER";
+  const wantsMenu = searchParams.get("menu") === "1";
+  useEffect(() => {
+    if (isCashier && !preselectedTableId && !preselectedOrderId && !wantsMenu) {
+      router.replace("/pos/fiches");
+    }
+  }, [isCashier, preselectedTableId, preselectedOrderId, wantsMenu, router]);
+  const preselectedOrder = useOrder(branchId, preselectedOrderId || null);
+  const [seenOrderId, setSeenOrderId] = useState("");
+  if (preselectedOrder.data && preselectedOrder.data.id !== seenOrderId && !activeOrder) {
+    const o = preselectedOrder.data;
+    setSeenOrderId(o.id);
+    if (o.status === "OPEN") {
+      setOrderType("DINE_IN");
+      if (o.tableId) {
+        setTableIdRaw(o.tableId);
+      } else {
+        setGuestCustomer(o.customer);
+        setServiceZoneId(o.serviceZoneId ?? "");
+        setGuestReady(true);
+        setPinnedBill(o as unknown as OpenOrder);
+      }
+      setSelectedBillId(o.id);
     }
   }
   // Phones show the menu full-screen and the cart/checkout as an overlay; from
@@ -114,17 +163,32 @@ function PosPageInner() {
   }, [lines, activeOrder]);
 
   const createOrder = useCreateOrder(branchId);
+  const updateOrder = useUpdateOrder(branchId);
   const addOrderItems = useAddOrderItems(branchId);
   const openBillsQuery = useOpenOrdersForTable(
     branchId,
     orderType === "DINE_IN" ? tableId || null : null,
   );
-  const existingOrders = openBillsQuery.data;
+  // Cormier: without a table, the guest's open bills play the same role.
+  const guestMode = orderType === "DINE_IN" && !tableId && guestReady;
+  const guestBillsEnabled = guestMode && !!guestCustomer;
+  const guestBillsQuery = useOpenOrdersForCustomer(
+    branchId,
+    guestBillsEnabled ? guestCustomer.id : null,
+  );
+  const existingOrders = guestMode
+    ? guestBillsEnabled
+      ? guestBillsQuery.data
+      : pinnedBill
+        ? [pinnedBill]
+        : []
+    : openBillsQuery.data;
   // A table can carry several open bills; the user picks which one gets the
   // new items (default: the newest). Until the table's bills are loaded we do
   // not know whether this is a new bill or a new round, so submitting waits.
   const checkingTable =
-    orderType === "DINE_IN" && !!tableId && (openBillsQuery.isPending || openBillsQuery.isFetching);
+    (orderType === "DINE_IN" && !!tableId && (openBillsQuery.isPending || openBillsQuery.isFetching)) ||
+    (guestBillsEnabled && (guestBillsQuery.isPending || guestBillsQuery.isFetching));
   const existingOrder =
     existingOrders?.find((o) => o.id === selectedBillId) ?? existingOrders?.[0];
 
@@ -270,6 +334,10 @@ function PosPageInner() {
         {
           onSuccess: (order) => {
             setDrafts((d) => clearDraft(d, sentTableId));
+            // Cormier: the guest is now served in the zone picked for this round.
+            if (guestMode && serviceZoneId && existingOrder.serviceZoneId !== serviceZoneId) {
+              updateOrder.mutate({ orderId: existingOrder.id, dto: { serviceZoneId } });
+            }
             setActiveCustomer(existingOrder.customer);
             setActiveOrder(order);
             setJustSent(true);
@@ -285,7 +353,9 @@ function PosPageInner() {
     createOrder.mutate(
       {
         type: orderType,
-        tableId: orderType === "DINE_IN" ? tableId : undefined,
+        tableId: orderType === "DINE_IN" ? tableId || undefined : undefined,
+        ...(orderType === "DINE_IN" && guestCustomer ? { customerId: guestCustomer.id } : {}),
+        ...(orderType === "DINE_IN" && serviceZoneId ? { serviceZoneId } : {}),
         ...(orderType === "DELIVERY" ? { delivery } : {}),
         ...(orderType !== "DINE_IN" && scheduledFor
           ? { scheduledFor: new Date(scheduledFor).toISOString() }
@@ -295,7 +365,7 @@ function PosPageInner() {
       {
         onSuccess: (order) => {
           setDrafts((d) => clearDraft(d, sentTableId));
-          setActiveCustomer(null);
+          setActiveCustomer(orderType === "DINE_IN" ? guestCustomer : null);
           setActiveOrder(order);
           setJustSent(true);
           setCartOpen(true);
@@ -319,7 +389,7 @@ function PosPageInner() {
   // the same bill, so staff can add another round now or take payment later.
   // The sent items are already on the bill; unsent drafts of other tables stay.
   const backToTable = () => {
-    if (!activeOrder || orderType !== "DINE_IN" || !tableId) return;
+    if (!activeOrder || orderType !== "DINE_IN" || !(tableId || guestReady)) return;
     const billId = activeOrder.id;
     setActiveOrder(null);
     setActiveCustomer(null);
@@ -338,11 +408,19 @@ function PosPageInner() {
     setSelectedBillId(null);
     setTableIdRaw("");
     setActiveCustomer(null);
+    setGuestCustomer(null);
+    setServiceZoneId("");
+    setGuestReady(false);
+    setPickTable(false);
+    setPinnedBill(null);
     setDelivery({ address: "", pincode: "", phone: "" });
     setScheduledFor("");
   };
 
-  const handleTablePick = (table: RestaurantTable) => setTableId(table.id);
+  const handleTablePick = (table: RestaurantTable) => {
+    setPickTable(false);
+    setTableId(table.id);
+  };
 
   // Counter-first: new tickets default to Takeaway so the menu shows at once;
   // the table grid only appears when the cashier picks Dine-in (or arrives
@@ -357,7 +435,9 @@ function PosPageInner() {
     const t = tables.find((x) => x.id === tableId);
     return t ? (t.name ?? translate("Table {number}", { number: t.number })) : "";
   })();
-  const showTablePicker = orderType === "DINE_IN" && !tableId && !activeOrder;
+  const activeDetail = useOrder(branchId, activeOrder?.id ?? null);
+  const showTablePicker = orderType === "DINE_IN" && !tableId && !activeOrder && !guestReady;
+  const guestLabel = guestCustomer?.name ?? guestCustomer?.phone ?? "";
 
   return (
     <div className="flex h-[calc(100dvh-10rem)] flex-col gap-4 lg:h-[calc(100dvh-8rem)]">
@@ -366,6 +446,13 @@ function PosPageInner() {
         <div className="min-w-0 flex-1">
           <KitchenProgressWidget branchId={branchId} />
         </div>
+        <Link
+          href="/pos/fiches"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+        >
+          <ReceiptText className="h-3.5 w-3.5" />
+          {translate("Open fiches")}
+        </Link>
         <a
           href="/customer-display"
           target="_blank"
@@ -380,8 +467,23 @@ function PosPageInner() {
 
       <BranchNotice />
 
-      {showTablePicker ? (
+      {showTablePicker && !pickTable ? (
+        <Card className="flex-1 overflow-y-auto p-5">
+          <GuestZonePicker
+            branchId={branchId}
+            customer={guestCustomer}
+            onCustomerChange={setGuestCustomer}
+            serviceZoneId={serviceZoneId}
+            onZoneChange={setServiceZoneId}
+            onStart={() => setGuestReady(true)}
+            onPickTable={() => setPickTable(true)}
+          />
+        </Card>
+      ) : showTablePicker ? (
         <Card className="flex-1 overflow-hidden p-5">
+          <Button type="button" variant="outline" className="mb-3" onClick={() => setPickTable(false)}>
+            {translate("Back to guest and zone")}
+          </Button>
           <PosTablePicker
             floors={floors ?? []}
             onSelect={handleTablePick}
@@ -431,21 +533,47 @@ function PosPageInner() {
                   {orderType === "DINE_IN" && tableId && (
                     <span className="font-normal text-muted-foreground"> · {tableLabel}</span>
                   )}
+                  {guestMode && guestLabel && (
+                    <span className="font-normal text-muted-foreground"> · {guestLabel}</span>
+                  )}
                 </p>
+                {orderType === "DINE_IN" && (
+                  <OrderZoneSelect
+                    branchId={branchId}
+                    orderId={activeOrder.id}
+                    value={activeDetail.data ? (activeDetail.data.serviceZoneId ?? "") : serviceZoneId}
+                    onChanged={(id, name) => {
+                      setServiceZoneId(id);
+                      toast.success(translate("Moved to {zone}", { zone: name }));
+                    }}
+                    onError={(m) => toast.error(m)}
+                  />
+                )}
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {orderType === "DINE_IN" && tableId && (
+                  {orderType === "DINE_IN" && (tableId || guestMode) && (
                     <Button type="button" variant="outline" className="h-11" onClick={backToTable}>
-                      {translate("Back to this table")}
+                      {tableId ? translate("Back to this table") : translate("Back to this guest")}
                     </Button>
                   )}
                   <Button
                     type="button"
-                    className={cn("h-11", !(orderType === "DINE_IN" && tableId) && "sm:col-span-2")}
+                    className={cn("h-11", !(orderType === "DINE_IN" && (tableId || guestMode)) && "sm:col-span-2")}
                     onClick={resetForNewOrder}
                   >
                     {translate("Back to POS menu")}
                   </Button>
                 </div>
+              </div>
+            )}
+            {!activeOrder && guestMode && (
+              <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-border bg-secondary/40 px-3 py-2 text-sm">
+                <span className="min-w-0 truncate">
+                  <span className="font-medium text-foreground">{guestLabel || translate("Walk-in guest")}</span>
+                  {zoneName && <span className="text-muted-foreground"> · {zoneName}</span>}
+                </span>
+                <Button type="button" variant="outline" size="sm" onClick={() => setGuestReady(false)}>
+                  {translate("Change")}
+                </Button>
               </div>
             )}
             {activeOrder ? (
@@ -464,6 +592,7 @@ function PosPageInner() {
                 tables={tables}
                 tableId={tableId}
                 onTableChange={setTableId}
+                guestMode={guestMode}
                 onIncrement={(key) => updateQuantity(key, 1)}
                 onDecrement={(key) => updateQuantity(key, -1)}
                 onRemove={removeLine}

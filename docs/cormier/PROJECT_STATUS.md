@@ -12,7 +12,8 @@ Mis à jour : 29/11/2026 · Référence upstream : `77ed261` (NodeDR v1.47.0-3)
 |---|---|---|---|
 | Frontend `apps/web` | 28/11/2026 | Cloud Claude | **104/104** (après build de `packages/types`) |
 | Backend unitaires (jest) | 29/11/2026 | Cloud Claude | **694/694** ; 1 suite (`verifactu.integration`) non exécutable dans le bac à sable (client sans moteur Rust) |
-| Backend e2e `cormier-service-zones` | 29/11/2026 | Cloud Claude, PostgreSQL 16 | **10/10** |
+| Backend e2e `cormier-service-zones` | 29/11/2026 | Cloud Claude, PostgreSQL 16 | **11/11** |
+| Parcours écran (Chrome, `next dev` + API) | 29/11/2026 | Cloud Claude | Client + zone sans table → envoi cuisine → ajout à l'addition du client ; caissier redirigé vers les fiches ; paramètres des zones |
 | Backend e2e non-régression (`orders-lifecycle`, `order-flow`, `tables-bulk`, `permissions`, `cross-tenant`) | 29/11/2026 | Cloud Claude | **69/69** |
 | Backend e2e `sync-offline` | 29/11/2026 | Cloud Claude | 0/12 — échec identique sur `develop` sans modification Cormier (bac à sable) ; à exécuter sur poste local |
 | Matériel (T27) | — | — | Non exécutés |
@@ -24,8 +25,9 @@ Mis à jour : 29/11/2026 · Référence upstream : `77ed261` (NodeDR v1.47.0-3)
 | F-001 | Foundation | Instance dev + données fictives | Haute | IN TESTING | — | 29/11/2026 | T22 | Cloud : PostgreSQL + seed OK | Valider `docker compose` sur le poste de Ricardo |
 | F-002 | Foundation | 10 rôles Cormier + permission `tax.exempt` | Haute | NOT STARTED | F-001 | — | T22 | — | — |
 | F-003 | Foundation | Locale créole `ht` | Moyenne | NOT STARTED | — | — | — | — | — |
-| F-010 | Customer POS | Commande sans table | Haute | IN DEVELOPMENT | F-001 | 29/11/2026 | T01 | Backend OK (e2e) | Écran POS : parcours client + zone sans table |
-| F-011 | Customer POS | Zones + changement de zone | Haute | IN DEVELOPMENT | F-010 | 29/11/2026 | T03 | Backend OK (e2e) | Écran POS + écran d'administration des zones |
+| F-010 | Customer POS | Commande sans table | Haute | IN TESTING | F-001 | 29/11/2026 | T01 | Backend e2e 11/11 ; écran POS vérifié dans Chrome | Essai de Ricardo en local, puis fusion PR #1 |
+| F-011 | Customer POS | Zones + changement de zone | Haute | IN TESTING | F-010 | 29/11/2026 | T03 | Backend e2e ; écrans POS et Paramètres vérifiés | Essai de Ricardo |
+| F-014 | Customer POS | Caisse : fiches ouvertes d'abord (D-012) | Haute | IN TESTING | F-010 | 29/11/2026 | — | Redirection caissier et fiche vérifiées dans Chrome | Essai de Ricardo |
 | F-012 | Customer POS | Types clients, chambre, pièce d'identité masquée | Haute | NOT STARTED | F-010 | — | T01 | — | — |
 | F-013 | Customer POS | Comptes multi-jours / multi-serveurs | Haute | NOT STARTED | F-010 | — | T02, T04 | — | — |
 | F-020 | Billing | Multidevise HTG/USD (D-003) | Haute | NOT STARTED | Phase 2 | — | T06, T21 | — | — |

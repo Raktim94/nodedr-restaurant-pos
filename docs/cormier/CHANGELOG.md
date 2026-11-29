@@ -7,6 +7,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le changelog 
 - 29/11/2026 — **F-011 Zones de service** : modèle `ServiceZone` (par branche, ordre, actif/inactif), migration `20261129180000_cormier_service_zones`, API `/api/v1/service-zones` (liste, création, zones par défaut Plage/Terrasse/Restaurant/Bar/Chambre, modification, suppression ou désactivation si déjà utilisée), audit avant/après.
 - 29/11/2026 — **F-010 Commande sans table (backend)** : `serviceZoneId` sur la commande (création et modification), changement de zone sans toucher aux lignes ni aux paiements, audit `order.zone_changed` (zone d'origine et de destination). Test e2e `cormier-service-zones` (TEST 01, TEST 03).
 - Décisions D-006 à D-011 reportées depuis le projet.
+- 29/11/2026 — **F-010/F-011 écran POS** : sur place, le POS demande **client + zone** (la table devient facultative, « Choisir une table » reste possible) ; ajout à l'addition ouverte du client ; changement de zone sur l'addition en cours ; paramètres → **Zones de service** (ajout, renommage, ordre, activation, suppression/désactivation, zones par défaut).
+- 29/11/2026 — **Caisse centrée sur la fiche (D-012)** : page `/pos/fiches` (fiches ouvertes, recherche, détail des lignes, zone, « Ajouter des articles », remise et encaissement via le panneau existant) ; le profil Caissier y arrive directement, le menu s'ouvre sur demande (`/pos?menu=1`, `/pos?orderId=`). API : `GET /orders?customerId=`.
 - 28/11/2026 — `CLAUDE.md` et documentation `docs/cormier/` (exigences, gap analysis, roadmap, intégrations, plan de test, déploiement, état, base de données, API, décisions, guide, sécurité).
 - Décisions D-001 à D-005.
 - Branches `main` et `develop` créées depuis NodeDR `77ed261`.

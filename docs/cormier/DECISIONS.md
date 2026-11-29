@@ -86,6 +86,12 @@
 - Code Cormier isolé (`modules/service-zones`, `packages/types/src/cormier.ts`) pour faciliter les fusions upstream.
 - Statut : PROPOSÉE.
 
+## D-012 — Caisse centrée sur la fiche + bouton Remise
+- Date : 29/11/2026 · Décideur : Ricardo Emmanuel Michel (validé sur la maquette V15.7).
+- Profil Caissier : arrivée sur les **fiches ouvertes** ; une fiche affiche ses lignes, sa zone et les options (ajout d'articles, remise, encaissement) ; le menu seulement sur demande. Les autres profils gardent le POS avec le menu.
+- Remise directement visible dans la fiche. Dans NodeDR, la remise du panneau d'encaissement est réservée à `discounts.apply` (pas encore de validation par un responsable : à traiter avec D-009).
+- Statut : VALIDÉE.
+
 ## Décisions en attente
 - Intégrations : version ASI PMS + documentation API ; QuickBooks Online ou Desktop.
 - PIN sur place en complément du centre d'approbations (D-009).

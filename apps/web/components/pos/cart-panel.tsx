@@ -34,6 +34,7 @@ export function CartPanel({
   tables,
   tableId,
   onTableChange,
+  guestMode = false,
   onIncrement,
   onDecrement,
   onRemove,
@@ -58,6 +59,8 @@ export function CartPanel({
   onOrderTypeChange: (type: PosOrderType) => void;
   tables: RestaurantTable[];
   tableId: string;
+  /** Cormier: dine-in for a guest/zone without a table (the table is optional). */
+  guestMode?: boolean;
   onTableChange: (id: string) => void;
   onIncrement: (key: string) => void;
   onDecrement: (key: string) => void;
@@ -89,7 +92,7 @@ export function CartPanel({
     orderType !== "DELIVERY" ||
     (delivery.address.trim().length >= 5 && delivery.pincode.trim().length >= 3 && delivery.phone.trim().length >= 6);
   const canSubmit =
-    lines.length > 0 && !hasPaused && (orderType !== "DINE_IN" || !!tableId) && deliveryReady && !isSubmitting && !checkingTable;
+    lines.length > 0 && !hasPaused && (orderType !== "DINE_IN" || !!tableId || guestMode) && deliveryReady && !isSubmitting && !checkingTable;
 
   return (
     <div className="flex h-full flex-col gap-4">
@@ -107,7 +110,7 @@ export function CartPanel({
         </TabsList>
       </Tabs>
 
-      {orderType === "DINE_IN" && (
+      {orderType === "DINE_IN" && !guestMode && (
         <Select value={tableId} onValueChange={(v) => onTableChange(v ?? "")}>
           <SelectTrigger className="w-full">
             <SelectValue placeholder={translate("Select table")}>
@@ -201,7 +204,7 @@ export function CartPanel({
       )}
       {existingOrderNumber && (
         <div className="rounded-lg bg-secondary/60 px-3 py-2 text-xs text-muted-foreground">
-          <span>{translate("This table already has open order")} <span className="font-medium text-foreground">#{existingOrderNumber}</span>
+          <span>{guestMode ? translate("This guest already has open order") : translate("This table already has open order")} <span className="font-medium text-foreground">#{existingOrderNumber}</span>
             {lines.length > 0 && translate(" — these items will be added to it as a new round.")}
           </span>
         </div>

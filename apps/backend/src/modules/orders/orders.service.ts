@@ -79,9 +79,15 @@ export class OrdersService {
     private readonly referrals: ReferralsService,
   ) {}
 
-  async listOpen(branchId: string, tableId?: string) {
+  // Cormier: customerId lists a guest's open bills (customer-centric POS).
+  async listOpen(branchId: string, tableId?: string, customerId?: string) {
     return this.prisma.order.findMany({
-      where: { branchId, status: 'OPEN', ...(tableId ? { tableId } : {}) },
+      where: {
+        branchId,
+        status: 'OPEN',
+        ...(tableId ? { tableId } : {}),
+        ...(customerId ? { customerId } : {}),
+      },
       include: { table: true, items: true, customer: true, serviceZone: true },
       orderBy: { createdAt: 'desc' },
     });
