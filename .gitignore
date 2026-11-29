@@ -19,3 +19,10 @@ docker-compose.override.yml
 # own ./out directory; these are only produced by a local `dotnet build`.
 windows/msix/Launcher/bin/
 windows/msix/Launcher/obj/
+
+# Cormier RMS — état des versions installées, sauvegardes avant mise à jour, exports USB
+.cormier-version
+.cormier-version.previous
+/backups/
+cormier-rms-*.tar.gz
+cormier-rms-*.tar.gz.sha256

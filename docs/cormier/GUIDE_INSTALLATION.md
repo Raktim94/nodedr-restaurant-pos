@@ -225,6 +225,48 @@ Appliquer la partie C sur ce VPS (`COMPOSE_DIR=/opt/cormier-rms`) : ça valide l
 
 ---
 
+## E. Versions : publier sur GitHub, installer à Cormier, revenir en arrière
+
+Principe : ton Mac sert à **essayer** (construction locale, B4) ; GitHub **fabrique** les versions ; le serveur Cormier **installe** une version que tu as validée, sans rien construire. Rien ne s'installe tout seul.
+
+### E1. Publier une version (sur GitHub, quand `main` est validé)
+1. GitHub → **Releases** → *Draft a new release*.
+2. *Choose a tag* → taper `cormier-v0.1.0` → *Create new tag* ; *Target* : `main`.
+3. Titre « Cormier RMS 0.1.0 », notes (reprendre le CHANGELOG) → **Publish release**.
+4. Onglet **Actions** → « Cormier release » : 10 à 20 minutes. Résultat : `ghcr.io/ricardoemichel-eng/cormier-rms-backend:0.1.0` et `…-web:0.1.0` (onglet *Packages* du dépôt).
+5. Première fois seulement : *Packages* → chaque image → *Package settings* → *Change visibility* → **Public** (le code est déjà public, AGPL). Sinon le serveur devra se connecter : `docker login ghcr.io` avec un jeton GitHub *read:packages*.
+
+Numérotation : `0.1.0` → correction `0.1.1` → nouveau module `0.2.0`.
+
+### E2. Installer ou mettre à jour une version (serveur Cormier, ou ton Mac)
+```bash
+cd /chemin/vers/cormier-rms          # ex. /Users/ricardoem/Projets/cormier-rms
+git pull                              # récupère les scripts à jour
+deploy/cormier/cormier-version.sh install 0.1.0
+deploy/cormier/cormier-version.sh status
+```
+Le script : télécharge les images (ou utilise celles de la clé USB), **sauvegarde la base** dans `backups/`, installe, attend que l'application réponde (`/api/health`), puis note la version.
+
+### E3. Revenir à la version d'avant
+```bash
+deploy/cormier/cormier-version.sh rollback
+```
+Remet l'ancienne version **et la base telle qu'elle était avant la mise à jour** (demande de taper `RESTAURER`). Les ventes faites depuis la mise à jour sont perdues : à faire seulement juste après une mise à jour ratée, ou noter les ventes.
+
+### E4. Installation sans Internet (clé USB)
+Sur un poste avec Internet :
+```bash
+deploy/cormier/cormier-version.sh export 0.1.0     # crée cormier-rms-0.1.0.tar.gz + .sha256
+```
+Copier les deux fichiers sur la clé, puis sur le serveur Cormier :
+```bash
+deploy/cormier/cormier-version.sh import /Volumes/CLE/cormier-rms-0.1.0.tar.gz
+deploy/cormier/cormier-version.sh install 0.1.0
+```
+
+### E5. Revenir aux essais locaux sur ton Mac
+Une version installée par le script et la construction locale (`rms up -d --build`) utilisent la même base. Pour repasser en construction locale : `rms up -d --build` (et `rm .cormier-version`).
+
 ## Dépannage rapide
 | Problème | Vérification |
 |---|---|
