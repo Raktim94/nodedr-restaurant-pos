@@ -1,13 +1,21 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../../audit/audit.module';
 import { BranchAccessService } from '../../common/services/branch-access.service';
+import { InventoryModule } from '../inventory/inventory.module';
 import { OrdersModule } from '../orders/orders.module';
+import { CormierBillingService } from './cormier-billing.service';
+import { CustomerLockService } from './customer-lock.service';
 import { CormierPosController } from './cormier-pos.controller';
 import { CormierPosService } from './cormier-pos.service';
 
 @Module({
-  imports: [AuditModule, OrdersModule],
+  imports: [AuditModule, OrdersModule, InventoryModule],
   controllers: [CormierPosController],
-  providers: [CormierPosService, BranchAccessService],
+  providers: [
+    CormierPosService,
+    CormierBillingService,
+    CustomerLockService,
+    BranchAccessService,
+  ],
 })
 export class CormierPosModule {}

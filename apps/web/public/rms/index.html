@@ -1763,12 +1763,12 @@ if(ch==='room'){const c=CB(sel),old=c.room,v=e.target.value,r=RB(v);c.room=v;if(
 if(ch==='srv'){const a=A[sel];a.srv=e.target.value;audit('Changement de serveur',CB(sel).code,a.srv);toast(`Serveur du compte : <b>${esc(a.srv)}</b>`);render();return}
 if(ch==='croute'){const[f,c]=e.target.dataset.v.split('|'),v=e.target.value;if(!v)return;P.filter(p=>p.fam===f&&p.cat===c).forEach(p=>p.st=v);audit('Routage catégorie',c,STN[v]);toast(`${esc(c)} → <b>${STN[v]}</b> · ${PRN[v]}`);render();return}
 if(ch==='route'){const p=PB[e.target.dataset.v];p.st=e.target.value;audit('Routage produit',p.n,STN[p.st]+' → '+PRN[p.st]);toast(`${esc(p.n)} → <b>${STN[p.st]}</b> · ${PRN[p.st]}`);render();return}
-if(e.target.id==='cr'&&e.target.value){const r=RB(e.target.value);if(!$('#cn').value.trim())$('#cn').value=r.g;$('#ct').value='heberge'}if(e.target.dataset.ch==='zone'){const c=CB(sel),old=c.zone;c.zone=e.target.value;audit('Changement de zone',c.code,old+' → '+c.zone);toast(`<b>${esc(c.name)}</b> : ${esc(old)} → ${esc(c.zone)} · commandes conservées`);render()}
+if(e.target.id==='cr'&&e.target.value){const r=RB(e.target.value);if(!$('#cn').value.trim())$('#cn').value=r.g;$('#ct').value='heberge'}if(e.target.dataset.ch==='zone'){const c=CB(sel),old=c.zone;c.zone=e.target.value;if(LIVE)liveZone(sel,c.zone);audit('Changement de zone',c.code,old+' → '+c.zone);toast(`<b>${esc(c.name)}</b> : ${esc(old)} → ${esc(c.zone)} · commandes conservées`);render()}
 if(e.target.id==='ptip'&&pay){pay.tip=Math.max(0,+e.target.value||0);modal(payHTML(),1)}
 if(e.target.id==='lang'){lang=e.target.value;document.documentElement.lang=lang;render()}});
 document.addEventListener('submit',e=>{const f=e.target;if(f.id==='fsup')return;e.preventDefault();approvalSource={form:{id:f.id,v:f.dataset.v||'',h:f.dataset.h||'',u:f.dataset.u||''},action:e.submitter?.dataset.k||'',fields:approvalFields(f)};
 if(f.id==='fliveadm'||f.id==='fliveenroll'||f.id==='fliveownpin'){liveSubmit(f);return}
-if(LIVE&&f.id==='fc'){livePosSubmit(f);return}
+if(LIVE&&['fc','fdisc','ftx'].includes(f.id)){livePosSubmit(f);return}
 if(LIVE&&LIVE_PENDING_FORMS.includes(f.id)){livePending();return}
 if(f.id==='fask'){const v=String($('#askv')?.value??'').trim();if(!v)return toast('Valeur obligatoire.');const cb=askCb;askCb=null;close();if(cb)cb(v);return}
 if(f.id==='faccess'){if(!managementUser(me))return;const u=USERS.find(x=>x.id===f.dataset.v);if(!u)return;if(!canEditAccess(u))return toast('Modification non autorisée : propres droits, ou profil Direction/Admin réservé à la Direction.');const mods={},caps={},base=ROLES[u.role],reason=$('#accessReason').value.trim();if(!reason)return toast('Motif obligatoire.');for(const m of ALL){if(['team','overview'].includes(m))continue;const value=!!$('#access_mod_'+m)?.checked;if(value!==base.mods.includes(m))mods[m]=value}for(const c of Object.keys(CAPS)){const value=!!$('#access_cap_'+c)?.checked;if(value!==base.caps.includes(c))caps[c]=value}if(!managementUser(u)&&!ALL.some(m=>!['team','overview'].includes(m)&&(mods[m]??base.mods.includes(m))))return toast('Conserver au moins un module pour cet employé.');const all=accessStore(),prev=all[u.id]||{},before=accessSummary(prev),current=effectiveRole(u).caps,pending=me.role==='direction'?[]:SENSITIVE_CAPS.filter(c=>caps[c]===true&&!current.includes(c));for(const c of pending){if(prev.caps&&Object.hasOwn(prev.caps,c))caps[c]=prev.caps[c];else delete caps[c]}all[u.id]={mods,caps,by:me.name,at:new Date().toISOString(),reason};if(!localWrite(USER_ACCESS_KEY,all))return toast('Enregistrement impossible.');audit('Permissions individuelles modifiées',u.name,reason+' · Avant : '+before+' → Après : '+accessSummary(all[u.id]));if(pending.length){refreshAuth();const q={id:'AUT-'+String(authSeq++).padStart(4,'0')+'-'+uidPart().slice(0,8),uid:me.id,name:me.name,role:ROLE().n,label:'Accès sensible',cap:'approve',mod:null,key:'access:'+u.id,detail:u.name+' · '+pending.map(c=>CAPS[c]).join(', ')+' · '+reason,time:hm(),deviceId:DEVICE_ID,deviceName:registry()[DEVICE_ID]?.name||defaultDeviceName,sessionId:currentSession?.id||null,status:'pending',accessPlan:{target:u.id,caps:pending,reason}};AUTH_REQUESTS.unshift(q);saveAuth();audit('Autorisation demandée',q.id,q.label+' · '+q.detail);badge()}close();render();toast('Accès de '+esc(u.name)+' enregistrés.'+(pending.length?' Droits sensibles envoyés à la Direction pour validation : '+esc(pending.map(c=>CAPS[c]).join(', '))+'.':''));return}
@@ -1876,8 +1876,8 @@ liveSetPin:v=>{const u=liveStaff?.find(x=>x.id===v);if(!u||u.id===liveAdmin?.id)
    Le serveur est la référence : catalogue, clients, fiches ouvertes, tournées (CMD), tickets KDS et totaux.
    Le panier reste sur le poste jusqu'à l'envoi. Les actions pas encore branchées n'enregistrent rien. */
 const LIVE_SERVER_KEYS=['C','A','T','P','CLOSED'];
-const LIVE_PENDING_ACTS=['pay','closeacc','disc','dpre','dremove','taxex','rvoid','xfer','paycredit','take','proom','newcr','crpay','spay','pmssync'];
-const LIVE_PENDING_FORMS=['fl','frv','fx','fdisc','ftx','fxa','frf','fcp','fcr'];
+const LIVE_PENDING_ACTS=['rvoid','xfer','paycredit','take','proom','newcr','crpay','spay','pmssync'];
+const LIVE_PENDING_FORMS=['fl','frv','fx','fxa','frf','fcp','fcr'];
 let liveBranchId=null,liveUserPerms=[],livePollTimer=null,liveBusy=false;
 const liveRid=()=>(globalThis.crypto?.randomUUID?.()||uidPart()+'-'+uidPart()+'-'+Date.now().toString(36));
 const livePending=()=>toast('Cette action n’est pas encore reliée au serveur : rien n’a été enregistré.');
@@ -1893,6 +1893,7 @@ function liveApply(d){RATE=d.rates?.usd||RATE;for(const k of Object.keys(STN))de
  for(const k of Object.keys(A))delete A[k];Object.assign(A,local);
  for(const [id,a] of Object.entries(d.accounts))A[id]={...a,...(carts[id]||{}),cart:carts[id]?.cart||[]};
  T.splice(0,T.length,...d.tickets);
+ CLOSED.splice(0,CLOSED.length,...(d.closed||[]).map(f=>({...f,printed:livePrinted[f.id]||0})));
  const nos=Object.values(A).flatMap(a=>a.rounds.map(r=>r.no));ordNo=Math.max(ordNo,...nos,0);
  if(sel&&!A[sel]&&!CB(sel))sel=null}
 async function liveLoad(){liveApply(await livePos('/bootstrap'))}
@@ -1904,12 +1905,39 @@ async function liveSend(hold){const a=A[sel],c=CB(sel);if(!a||!a.cart.length)ret
  mp='menu';render()}catch(e){toast(e.status===409?'Envoi déjà enregistré.':'Envoi impossible : '+esc(e.message)+'. Le panier est conservé.')}}
 async function liveFire(v){const {r}=findLine(+v,0);if(!r||!r.hold||!r.id)return;try{await livePos('/rounds/'+encodeURIComponent(r.id)+'/launch',{method:'POST'});await liveLoad();close();toast(`CMD-${r.no} <b>lancée</b> vers les centres de préparation`);render()}catch(e){toast('Lancement impossible : '+esc(e.message))}}
 async function liveTicket(orig,v){const x=T.find(y=>y.id==v);if(!x)return;const nx={New:'Accepted',Accepted:'Preparing',Preparing:'Ready',Ready:'Served'}[x.status];if(!nx)return;try{await livePos('/tickets/'+encodeURIComponent(x.id)+'/status',{method:'POST',body:{status:nx}});orig(v);liveRefresh()}catch(e){toast('Statut non enregistré : '+esc(e.message));liveRefresh()}}
-async function livePosSubmit(f){if(f.id!=='fc')return;const name=$('#cn').value.trim();if(!name)return;if($('#cih').checked&&!$('#cit').value)return toast('Choisissez le type de pièce remise');const zone=$('#cz').value,type=$('#ct').value,doc=$('#cit').value&&$('#cin').value.trim();
+async function livePosSubmit(f){if(f.id==='fdisc')return liveDiscount();if(f.id==='ftx')return liveExempt();if(f.id!=='fc')return;const name=$('#cn').value.trim();if(!name)return;if($('#cih').checked&&!$('#cit').value)return toast('Choisissez le type de pièce remise');const zone=$('#cz').value,type=$('#ct').value,doc=$('#cit').value&&$('#cin').value.trim();
  try{const r=await livePos('/customers',{method:'POST',body:{name,phone:$('#cp').value.trim()||undefined,type,room:$('#cr').value||undefined,idDocType:doc?$('#cit').value:undefined,idDocNumber:doc?$('#cin').value.trim():undefined}});
  await liveLoad();const c=CB(r.id);if(c){c.zone=zone;c.idHeld=$('#cih').checked&&!!doc}A[r.id]=A[r.id]||{opened:hm(),rounds:[],cart:[],pays:[],otype:pendingService,srv:STAFF().includes(me.name)?me.name:STAFF()[0]};sel=r.id;q='';close();toast(`Compte ouvert pour <b>${esc(name)}</b>`);mp='menu';go('pos')}catch(e){toast('Client non enregistré : '+esc(e.message))}}
 {const wrap=(name,fn)=>{const orig=ACT[name];if(orig)ACT[name]=(...a)=>LIVE?fn(orig,...a):orig(...a)};
  wrap('send',()=>liveSend(false));wrap('hold',()=>liveSend(true));wrap('fire',(o,v)=>liveFire(v));wrap('tk',liveTicket);
  LIVE_PENDING_ACTS.forEach(n=>wrap(n,()=>livePending()))}
+
+/* ===================== PONT API · étape 2d : encaissement, remise, exonération, zone =====================
+   Les paiements sont envoyés au serveur dans leur devise ; le serveur applique le taux du moment, calcule le
+   rendu, clôture la fiche au solde et numérote la facture. Comptes de crédit, chambre, prépayé et partage de
+   l'addition : étape suivante. */
+const LIVE_PAY_METHODS=['Cash HTG','Cash USD','Carte bancaire','MonCash','NatCash','Chèque','Virement'];
+const livePrinted={};
+const liveErr=e=>e.code==='DISCOUNT_APPROVAL'?'Remise au-delà de 20 % : un responsable doit se connecter pour l’appliquer.':e.status===403?'Permission requise : un responsable doit se connecter.':e.code==='HOLD_PENDING'?'Lancez ou annulez les commandes en Hold avant encaissement.':esc(e.message);
+async function livePok(){if(!pay)return;if(pay.part||pay.target)return livePending();if(!pay.lines.length)return toast('Ajoutez au moins un paiement.');
+ const bad=pay.lines.find(l=>!LIVE_PAY_METHODS.includes(l.m)||l.acct);if(bad)return toast(esc(bad.m)+' : comptes de crédit, chambre et prépayé arrivent à l’étape suivante. Utilisez un autre mode.');
+ const cid=pay.cid;pay.rid=pay.rid||liveRid();
+ try{const r=await livePos('/customers/'+encodeURIComponent(cid)+'/payments',{method:'POST',body:{clientRequestId:pay.rid,tip:pay.tip||0,lines:pay.lines.map(l=>({method:l.m,currency:l.cur,amount:l.amt,reference:l.ref||undefined}))}});
+  pay=null;close();await liveLoad();
+  if(r.closed){if(sel===cid&&!A[cid]){sel=null;pendingService='dine'}render();const i=CLOSED.findIndex(f=>f.id===r.invoiceNo);if(i>=0)showInvoice(i,true);else toast('Facture '+esc(r.invoiceNo||''));return}
+  render();toast(`Paiement partiel · reste <b>${fmt(r.tt.due)}</b>`)}catch(e){toast('Paiement non enregistré : '+liveErr(e)+' Rien n’a été encaissé.')}}
+async function liveDiscount(){const ty=$('#dty').value,v=Math.max(0,+$('#dv').value||0),why=$('#dw').value.trim();if(!why||!v)return;
+ try{await livePos('/customers/'+encodeURIComponent(sel)+'/discount',{method:'POST',body:{type:ty,value:ty==='pct'?Math.min(100,v):v,reason:why}});close();await liveLoad();toast('Remise appliquée');render()}catch(e){toast(liveErr(e))}}
+async function liveExempt(){const tca=$('#xt').checked,sc=$('#xs').checked,why=$('#xw').value,ref=$('#xref').value.trim();if(!(tca||sc)||!ref)return;
+ try{await livePos('/customers/'+encodeURIComponent(sel)+'/tax-exempt',{method:'POST',body:{tca,sc,reason:why,ref}});close();await liveLoad();toast('Taxes retirées · justificatif '+esc(ref));render()}catch(e){toast(liveErr(e))}}
+async function liveZone(cid,zone){try{await livePos('/customers/'+encodeURIComponent(cid)+'/zone',{method:'POST',body:{zone}})}catch(e){toast('Zone non enregistrée : '+liveErr(e));liveRefresh()}}
+{const wrap=(name,fn)=>{const orig=ACT[name];if(orig)ACT[name]=(...a)=>LIVE?fn(orig,...a):orig(...a)};
+ wrap('pay',()=>{const a=A[sel];if(!a)return;if(hasHold(a))return toast('Lancez ou annulez les commandes en Hold avant encaissement.');pay={cid:sel,lines:[],m:'Cash HTG',tip:0};modal(payHTML(),1)});
+ wrap('pok',()=>livePok());
+ wrap('dremove',async()=>{close();try{await livePos('/customers/'+encodeURIComponent(sel)+'/discount',{method:'DELETE'});await liveLoad();toast('Remise retirée');render()}catch(e){toast(liveErr(e))}});
+ wrap('taxex',(o,...a)=>{if(!A[sel]?.ex)return o(...a);close();livePos('/customers/'+encodeURIComponent(sel)+'/tax-exempt',{method:'DELETE'}).then(async()=>{await liveLoad();toast('Taxes rétablies');render()}).catch(e=>toast(liveErr(e)))});
+ wrap('closeacc',()=>toast('La fiche se clôture automatiquement quand le solde est réglé.'));
+ wrap('printinv',(o,v)=>{const f=CLOSED[+v];o(v);if(f)livePrinted[f.id]=(livePrinted[f.id]||0)+1})}
 if(LIVE){liveClear();const l=document.querySelector('.demo-label');if(l)l.textContent='V15.7'}
 restoreDemoState();applyTicketVoidEvents();LIVE?liveBoot():showLogin();
 window.addEventListener('storage',e=>{if(e.key===USER_ACCESS_KEY&&me){close();render();syncApprovalPopup()}});

@@ -95,3 +95,57 @@ export const posTicketStatusSchema = z.object({
   status: z.enum(["Accepted", "Preparing", "Ready", "Served"]),
 });
 export type PosTicketStatusDto = z.infer<typeof posTicketStatusSchema>;
+
+// --- Encaissement (étape 2d, D-003 / D-004) ---------------------------------
+
+/** Direct payment methods of the V15.7 cash screen; credit accounts come later. */
+export const CORMIER_PAYMENT_METHODS = {
+  "Cash HTG": ["HTG"],
+  "Cash USD": ["USD"],
+  "Carte bancaire": ["HTG", "USD"],
+  MonCash: ["HTG"],
+  NatCash: ["HTG"],
+  "Chèque": ["HTG", "USD"],
+  Virement: ["HTG", "USD"],
+} as const;
+export type CormierPaymentMethod = keyof typeof CORMIER_PAYMENT_METHODS;
+
+export const posPaymentSchema = z.object({
+  clientRequestId: z.string().trim().min(8).max(80),
+  tip: z.number().nonnegative().max(1_000_000).default(0),
+  lines: z
+    .array(
+      z.object({
+        method: z.enum(Object.keys(CORMIER_PAYMENT_METHODS) as [CormierPaymentMethod, ...CormierPaymentMethod[]]),
+        currency: z.enum(["HTG", "USD"]),
+        amount: z.number().positive().max(100_000_000),
+        reference: z.string().trim().max(80).optional(),
+      }),
+    )
+    .min(1)
+    .max(10),
+});
+export type PosPaymentDto = z.infer<typeof posPaymentSchema>;
+
+export const posDiscountSchema = z.object({
+  type: z.enum(["pct", "amt"]),
+  value: z.number().positive().max(100_000_000),
+  reason: z.string().trim().min(2).max(120),
+});
+export type PosDiscountDto = z.infer<typeof posDiscountSchema>;
+
+export const posTaxExemptSchema = z
+  .object({
+    tca: z.boolean(),
+    sc: z.boolean(),
+    reason: z.string().trim().min(2).max(120),
+    ref: z.string().trim().min(2).max(80),
+  })
+  .refine((v) => v.tca || v.sc, { message: "Choose TCA and/or service charge" });
+export type PosTaxExemptDto = z.infer<typeof posTaxExemptSchema>;
+
+export const posZoneSchema = z.object({ zone: z.string().trim().min(1).max(60) });
+export type PosZoneDto = z.infer<typeof posZoneSchema>;
+
+export const posRateSchema = z.object({ usd: z.number().min(1).max(100_000) });
+export type PosRateDto = z.infer<typeof posRateSchema>;

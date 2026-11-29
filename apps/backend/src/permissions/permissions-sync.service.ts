@@ -35,6 +35,7 @@ const GRANT_WHEN_CREATED: Record<string, string[]> = {
   'table.session': ['RESTAURANT_MANAGER', 'CASHIER', 'WAITER'],
   'ratings.view': ['RESTAURANT_MANAGER'],
   'expenses.submit': ['CASHIER'],
+  'tax.exempt': ['RESTAURANT_MANAGER'],
 };
 
 // System roles added after the first release. Restaurants that signed up earlier never got them, so they are

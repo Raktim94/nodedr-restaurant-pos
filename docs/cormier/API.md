@@ -39,6 +39,11 @@ Les commandes renvoient `serviceZone` (`id`, `name`, …) dans la liste des comm
 | POST | `/api/v1/cormier/pos/customers/:id/rounds` | `orders.create` | Tournée `{clientRequestId, hold, zone?, items[{pid,q,note?}]}` ; même clé = pas de doublon ; sans Hold → lignes + tickets |
 | POST | `/api/v1/cormier/pos/rounds/:id/launch` | `orders.create` | Lance un Hold (idempotent) |
 | POST | `/api/v1/cormier/pos/tickets/:id/status` | `kds.manage` | `{status: Accepted|Preparing|Ready|Served}` via la machine d'états NodeDR |
+| POST | `/api/v1/cormier/pos/customers/:id/payments` | `bills.print` | `{clientRequestId, tip, lines[{method, currency, amount, reference?}]}` → `{closed, invoiceNo, tt}` ; clôture au solde (D-015) |
+| POST / DELETE | `/api/v1/cormier/pos/customers/:id/discount` | `discounts.apply` (> 20 % : `discounts.unlimited`) | `{type: pct|amt, value, reason}` |
+| POST / DELETE | `/api/v1/cormier/pos/customers/:id/tax-exempt` | `tax.exempt` | `{tca, sc, reason, ref}` (D-004) |
+| POST | `/api/v1/cormier/pos/customers/:id/zone` | `orders.edit` | `{zone}` ; audit `order.zone_changed` |
+| POST | `/api/v1/cormier/pos/rates` | `settings.manage` | `{usd}` : nouveau taux, historisé |
 
 ## Endpoints Cormier prévus
 | Méthode | Route | Rôle |
