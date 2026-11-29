@@ -44,6 +44,10 @@ Les commandes renvoient `serviceZone` (`id`, `name`, …) dans la liste des comm
 | POST / DELETE | `/api/v1/cormier/pos/customers/:id/tax-exempt` | `tax.exempt` | `{tca, sc, reason, ref}` (D-004) |
 | POST | `/api/v1/cormier/pos/customers/:id/zone` | `orders.edit` | `{zone}` ; audit `order.zone_changed` |
 | POST | `/api/v1/cormier/pos/rates` | `settings.manage` | `{usd}` : nouveau taux, historisé |
+| GET | `/api/v1/cormier/pos/cash` | `bills.print` | Rapport X : attendu HTG/USD, totaux par mode |
+| POST | `/api/v1/cormier/pos/cash/open` | `cash.manage` | `{cashierId, floatHtg, floatUsd}` : ouvre ou réassigne |
+| POST | `/api/v1/cormier/pos/cash/move` | `bills.print` + caissier assigné ou `cash.manage` | `{kind: in|out|nosale, currency?, amount?, reason}` |
+| POST | `/api/v1/cormier/pos/cash/close` | `bills.print` + caissier assigné ou `cash.manage` | `{countedHtg, countedUsd, reason?}` → rapport Z ; écart : motif + `cash.manage` |
 
 ## Endpoints Cormier prévus
 | Méthode | Route | Rôle |

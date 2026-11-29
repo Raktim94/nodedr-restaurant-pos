@@ -4,6 +4,7 @@ import { BranchAccessService } from '../../common/services/branch-access.service
 import { InventoryModule } from '../inventory/inventory.module';
 import { OrdersModule } from '../orders/orders.module';
 import { CormierBillingService } from './cormier-billing.service';
+import { CormierCashService } from './cormier-cash.service';
 import { CustomerLockService } from './customer-lock.service';
 import { CormierPosController } from './cormier-pos.controller';
 import { CormierPosService } from './cormier-pos.service';
@@ -14,6 +15,7 @@ import { CormierPosService } from './cormier-pos.service';
   providers: [
     CormierPosService,
     CormierBillingService,
+    CormierCashService,
     CustomerLockService,
     BranchAccessService,
   ],

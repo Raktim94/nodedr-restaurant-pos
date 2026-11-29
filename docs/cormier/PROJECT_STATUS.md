@@ -40,6 +40,7 @@ Mis à jour : 29/11/2026 · Référence upstream : `77ed261` (NodeDR v1.47.0-3)
 | F-015 | UI V15.7 | Connexion réelle : poste enregistré + PIN (D-007) | Haute | IN TESTING | — | 29/11/2026 | T22 | e2e 7/7 ; parcours Chrome | Essai de Ricardo, puis étape 2 |
 | F-016 | UI V15.7 | POS sur données réelles : catalogue, clients, fiches, tournées, KDS (D-013) | Haute | IN TESTING | F-015 | 29/11/2026 | T01, T02, T11 | e2e 6/6 ; parcours Chrome | Étape 2d : encaissement, remise, facture |
 | F-020a | Billing | Encaissement HTG/USD, partiel, mixte, remise, exonération, facture (D-003, D-004, D-015) | Haute | IN TESTING | F-016 | 29/11/2026 | T05, T06, T07 | e2e 9/9 ; parcours Chrome | Essai Ricardo ; étape 3 (crédits, caisse, split) |
+| F-030 | Caisse | Sessions HTG/USD, X/Z, écarts (D-017) | Haute | IN TESTING | F-020a | 30/11/2026 | T21 | e2e ; parcours Chrome | Essai Ricardo |
 | F-012 | Customer POS | Types clients, chambre, pièce d'identité masquée | Haute | NOT STARTED | F-010 | — | T01 | — | — |
 | F-013 | Customer POS | Comptes multi-jours / multi-serveurs | Haute | NOT STARTED | F-010 | — | T02, T04 | — | — |
 | F-020 | Billing | Multidevise HTG/USD (D-003) | Haute | NOT STARTED | Phase 2 | — | T06, T21 | — | — |

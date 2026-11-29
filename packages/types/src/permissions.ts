@@ -15,6 +15,8 @@ export const PERMISSIONS = [
   { key: "discounts.unlimited", label: "Discount Above the Cashier Limit", category: "Orders" },
   // Cormier (D-004): manual removal of TCA / service charge, reason required, audited.
   { key: "tax.exempt", label: "Remove TCA / Service Charge (Cormier)", category: "Orders" },
+  // Cormier: open / assign / reassign the cash register, approve a cash variance.
+  { key: "cash.manage", label: "Open, Assign and Approve Cash Register (Cormier)", category: "Orders" },
   { key: "refunds.process", label: "Process Refunds", category: "Orders" },
   { key: "orders.delete", label: "Delete Past Transactions (admin password)", category: "Orders" },
   { key: "bills.print", label: "Print Bills", category: "Orders" },
@@ -118,7 +120,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<StaffRole, PermissionKey[]> = {
     "inventory.manage", "reports.access", "kds.manage",
     "reservations.manage", "customers.manage", "refunds.process",
     "attendance.manage", "delivery.manage", "staff.manage", "accounting.manage", "marketing.manage", "operations.manage",
-    "menu.price", "table.session", "ratings.view", "nfc.manage", "tax.exempt",
+    "menu.price", "table.session", "ratings.view", "nfc.manage", "tax.exempt", "cash.manage",
   ],
   CASHIER: [
     "table.session", "orders.create", "orders.edit", "orders.accept", "bills.print", "discounts.apply",
