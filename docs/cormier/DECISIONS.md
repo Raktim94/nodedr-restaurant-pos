@@ -98,6 +98,12 @@
 - Une fiche ouverte = une commande NodeDR `OPEN` liée au client, sans table ; une tournée = un envoi, ses tickets cuisine/bar sont les KOT NodeDR. Les lignes et tickets passent par `OrdersService` (disponibilité, temps réel).
 - Totaux de fiche calculés par le serveur : service 5 % sur le net, TCA 10 % sur net + service (règle de la maquette). Prix catalogue HT, taxe NodeDR à 0 %. Taux USD provisoire `CORMIER_USD_RATE` (132 par défaut) jusqu'au module multidevise (F-020, D-003).
 - Envois simultanés sur une même fiche sérialisés par client sur le serveur local (TEST 02) ; numéros CMD uniques par établissement.
+## D-014 — Dépôt rangé pour Cormier
+- Date : 29/11/2026 · Proposée par Claude, à valider par Ricardo (PR `chore/cleanup-nodedr`).
+- Supprimés (inutiles pour Cormier, restent disponibles dans `master` et chez NodeDR) : installateurs CasaOS, Windows MSIX et Debian, `prompts/`, `llms.txt`, `CITATION.cff`, bouton Sponsor, workflows de publication NodeDR (images Docker, Android, MSIX, .deb, test d'installation) et fusion automatique Dependabot (Ricardo fusionne lui-même).
+- Déplacés dans `docs/nodedr/` : README et documents NodeDR de la racine. Restent à la racine les fichiers légaux et ceux qu'ils citent (`LICENSE`, `COPYRIGHT`, `NOTICE`, `MAINTAINERS.md`, `CONTRIBUTING.md`, `TRADEMARK_POLICY.md`).
+- Gardés : `updater/` et `install.sh` (référencés par le code et `docker-compose.yml`), `mobile/` (future application Cormier), workflow `ci.yml`.
+- Fusion upstream : un fichier supprimé ici que NodeDR modifie donne un conflit « modifié/supprimé » → garder la suppression ; les fichiers déplacés suivent les changements (détection des renommages de Git).
 - Statut : PROPOSÉE.
 
 ## Décisions en attente

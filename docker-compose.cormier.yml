@@ -1,0 +1,28 @@
+# Cormier RMS — surcharge Docker Compose (à utiliser AVEC docker-compose.yml).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.cormier.yml up -d --build
+#
+# Pourquoi : le docker-compose.yml NodeDR nomme les images d'après l'éditeur
+# (ghcr.io/raktim94/...) et embarque un service « updater » qui, sur le bouton
+# « Mettre à jour », télécharge l'image NodeDR publiée. Pour Cormier cela
+# remplacerait le code Cormier par la version NodeDR d'origine.
+# Cette surcharge :
+#   - nomme les images construites localement cormier-rms-* (jamais téléchargées) ;
+#   - désactive l'updater (les mises à jour Cormier passent par Git + rebuild,
+#     validées en staging avant la production) ;
+#   - fixe un nom de projet stable pour les volumes (cormier-rms_pg_data, …).
+name: cormier-rms
+
+services:
+  backend:
+    image: cormier-rms-backend:${CORMIER_VERSION:-dev}
+    pull_policy: build
+    environment:
+      UPDATER_URL: ""
+
+  web:
+    image: cormier-rms-web:${CORMIER_VERSION:-dev}
+    pull_policy: build
+
+  updater:
+    profiles: ["disabled"]
