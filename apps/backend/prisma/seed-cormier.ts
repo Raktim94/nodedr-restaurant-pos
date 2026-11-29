@@ -248,7 +248,23 @@ async function main() {
     const exists = await prisma.cormierCustomerProfile.findUnique({
       where: { branchId_code: { branchId: B, code: c.code } },
     });
-    if (exists) continue;
+    if (exists) {
+      // Re-run after étape 3b: make the fictitious credit accounts active.
+      if (
+        !exists.creditStatus &&
+        ['entreprise', 'credit', 'jbs', 'employe'].includes(c.type)
+      )
+        await prisma.cormierCustomerProfile.update({
+          where: { customerId: exists.customerId },
+          data: {
+            creditStatus: 'Actif',
+            creditTerms: 30,
+            creditResponsible: c.name,
+            creditOpenedAt: new Date(),
+          },
+        });
+      continue;
+    }
     await prisma.customer.create({
       data: {
         branchId: B,
