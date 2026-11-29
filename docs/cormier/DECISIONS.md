@@ -116,6 +116,13 @@
 - Nouvelle permission `tax.exempt` (Propriétaire, Administrateur, Responsable de salle par défaut).
 - Statut : PROPOSÉE.
 
+## D-016 — Versions construites par GitHub, installées à la main
+- Date : 29/11/2026 · Validée par Ricardo dans la conversation (« sur mon Mac et Git, puis je gère avec Cormier »).
+- Le Mac de Ricardo construit et essaie chaque PR (construction locale). GitHub construit les images d'une **version** seulement quand Ricardo publie une release `cormier-vX.Y.Z` sur `main` (workflow « Cormier release », amd64), publiées sur `ghcr.io/ricardoemichel-eng/cormier-rms-*`.
+- Le serveur Cormier ne construit rien : `deploy/cormier/cormier-version.sh install|rollback|export|import|status`. Sauvegarde de la base avant chaque installation ; retour arrière = version + base d'avant ; transport possible par clé USB (images + somme SHA-256).
+- Aucun déploiement automatique (règle CLAUDE.md).
+- Statut : VALIDÉE.
+
 ## Décisions en attente
 - Intégrations : version ASI PMS + documentation API ; QuickBooks Online ou Desktop.
 - PIN sur place en complément du centre d'approbations (D-009).
