@@ -19,6 +19,18 @@
 
 Les commandes renvoient `serviceZone` (`id`, `name`, …) dans la liste des commandes ouvertes, le détail, le reçu et l'historique.
 
+### Postes et PIN (D-007)
+| Méthode | Route | Accès | Rôle |
+|---|---|---|---|
+| GET | `/api/v1/cormier/stations/current` | Cookie du poste | Poste + personnel de l'établissement ayant un PIN ; 401 `STATION_NOT_ENROLLED`, 403 `STATION_REVOKED` |
+| POST | `/api/v1/cormier/stations/pin-login` | Cookie du poste, 5/min | `{userId, pin}` → session ; audit `station.pin_login` / `station.pin_failed` |
+| POST | `/api/v1/cormier/stations/enroll` | `users.manage` | `{branchId, name, serial, model?, location?}` → cookie `cormier_station` (HttpOnly) ; réenregistrement par série |
+| GET | `/api/v1/cormier/stations` | `users.manage` | Liste des postes |
+| POST | `/api/v1/cormier/stations/:id/revoke` | `users.manage` | Retire un poste |
+| GET | `/api/v1/cormier/staff` | `users.manage` | Personnel avec `hasPin` (jamais l'empreinte) |
+| POST/DELETE | `/api/v1/cormier/staff/:userId/pin` | `users.manage` | Définir/retirer le PIN d'un collègue (pas le sien) |
+| POST | `/api/v1/cormier/me/pin` | Session, 5/min | `{currentPassword, pin}` |
+
 ## Endpoints Cormier prévus
 | Méthode | Route | Rôle |
 |---|---|---|

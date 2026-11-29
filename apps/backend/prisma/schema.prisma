@@ -117,6 +117,7 @@ model Branch {
   attendance        Attendance[]
   deliveryZones     DeliveryZone[]
   serviceZones      ServiceZone[]
+  cormierStations   CormierStation[]
   shifts            Shift[]
   leaveRequests     LeaveRequest[]
   payrollRuns       PayrollRun[]
@@ -2186,6 +2187,30 @@ model ServiceZone {
   @@unique([branchId, name])
   @@index([branchId, isActive])
   @@map("service_zones")
+}
+
+// Cormier: a shared station (tablet, till PC) enrolled by an admin. Staff of its branch
+// sign in on it with their PIN (D-007). Only the SHA-256 of the station secret is stored;
+// the secret itself lives in an HttpOnly cookie on the enrolled browser.
+model CormierStation {
+  id           String    @id @default(cuid())
+  restaurantId String
+  branchId     String
+  branch       Branch    @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  name         String
+  serial       String
+  model        String?
+  location     String?
+  tokenHash    String    @unique
+  enrolledById String
+  enrolledAt   DateTime  @default(now())
+  lastSeenAt   DateTime  @default(now())
+  revokedAt    DateTime?
+  revokedById  String?
+
+  @@unique([restaurantId, serial])
+  @@index([branchId])
+  @@map("cormier_stations")
 }
 
 // Guest "call waiter" / "ask for bill" from the table QR page (Phase 5).

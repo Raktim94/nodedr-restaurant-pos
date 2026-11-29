@@ -17,12 +17,15 @@ Décidé le 29/11/2026 par Ricardo Emmanuel Michel :
 |---|---|---|
 | `index.html` | Polices Google remplacées par `fonts.css` (Geist 400–700, Tenor Sans 400, hébergées localement, OFL) | Fonctionnement sur le réseau local sans Internet (spec §2, D-007) |
 | `sw.js` | Nom de cache `cormier-rms-app-v15-7`, polices ajoutées au cache | Ouverture hors ligne avec les mêmes polices |
+| `index.html` (script) | Constante `LIVE` (servi en http(s) sans `?demo=1`) ; bloc « PONT API · étape 1 » ; `loginView`, verrouillage et démarrage passent par le pont en mode réel | Connexion réelle (étape 1). Hors serveur ou avec `?demo=1`, la démonstration est inchangée |
+| `index.html` (écran de connexion, mode réel) | Texte « Choisissez votre profil. » au lieu de « profil fictif » ; pavé PIN avec les styles `.dots`/`.pad`/`.signin-foot` déjà présents dans la feuille V15 ; note du poste (nom, emplacement, série) au lieu de « DÉMO UNIQUEMENT » ; écrans « Poste non enregistré », « Administrateur », « Codes PIN » dans la même carte `.signin` | Authentification réelle exigée par la spec §3 ; composants existants, pas de nouveau style |
+| `askText` | Type `pin` (champ masqué, 4 à 8 chiffres) | Saisie d'un code PIN par l'administrateur sans l'afficher |
 
 ## Étapes
 | Étape | Contenu | Statut |
 |---|---|---|
 | 0 | Maquette servie par l'application (`/` → `/rms/index.html`), même origine que l'API, polices locales, application installable | Fait (29/11/2026) |
-| 1 | Connexion réelle : PIN par profil sur appareil enregistré (D-007), session serveur, verrouillage/changement d'utilisateur ; suppression du sélecteur de profils fictifs | À faire |
+| 1 | Connexion réelle : PIN par profil sur appareil enregistré (D-007), session serveur, verrouillage/changement d'utilisateur ; suppression du sélecteur de profils fictifs | Fait (29/11/2026) — les données métier restent celles de la démonstration jusqu'à l'étape 2 |
 | 2 | POS : catalogue, clients, comptes ouverts, zones, envoi/Hold/ajouts, KDS, paiements et facture depuis l'API | À faire |
 | 3 | Caisse, commandes, clients/crédits, notifications et centre d'approbations | À faire |
 | 4 | Stocks, recettes, production, achats, fournisseurs, food cost | À faire |

@@ -13,6 +13,7 @@ import { MenuModule } from './modules/menu/menu.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
 import { DeliveryModule } from './modules/delivery/delivery.module';
 import { ServiceZonesModule } from './modules/service-zones/service-zones.module';
+import { CormierStationsModule } from './modules/cormier-stations/cormier-stations.module';
 import { RiderModule } from './modules/rider/rider.module';
 import { HrModule } from './modules/hr/hr.module';
 import { AccountingModule } from './modules/accounting/accounting.module';
@@ -71,6 +72,7 @@ import { AiModule } from './ai/ai.module';
     AttendanceModule,
     DeliveryModule,
     ServiceZonesModule,
+    CormierStationsModule,
     RiderModule,
     HrModule,
     AccountingModule,
