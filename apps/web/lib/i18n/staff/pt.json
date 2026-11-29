@@ -3611,5 +3611,15 @@
   "Delete table {name}": "Excluir mesa {name}",
   "Refresh printer status": "Atualizar status da impressora",
   "More options": "Mais opções",
-  "View cart · 1 item": "Ver carrinho · 1 item"
+  "View cart · 1 item": "Ver carrinho · 1 item",
+  "Save bill": "Salvar conta",
+  "Saving bill…": "Salvando conta…",
+  "Add to order & save bill": "Adicionar ao pedido e salvar conta",
+  "Send to kitchen": "Enviar para cozinha",
+  "Sending to kitchen…": "Enviando para cozinha…",
+  "Add to order & send to kitchen": "Adicionar ao pedido e enviar para cozinha",
+  "Kitchen tickets": "Tickets de cozinha",
+  "Counter-service branches that prepare food at the counter can turn off kitchen tickets. Orders become bills only — no KOT is created and nothing is sent to the Kitchen Display. QR, kiosk and online orders still reach the kitchen.": "As filiais de balcão que preparam comida no balcão podem desativar os tickets de cozinha. Os pedidos se tornam apenas contas — nenhum KOT é criado e nada é enviado ao Display da Cozinha. Pedidos por QR, quiosque e online ainda chegam à cozinha.",
+  "Generate kitchen tickets": "Gerar tickets de cozinha",
+  "On = every order creates a kitchen ticket (default). Off = counter service: orders are bills only, nothing goes to the Kitchen Display.": "Ativado = cada pedido cria um ticket de cozinha (padrão). Desativado = serviço de balcão: pedidos são apenas contas, nada vai ao Display da Cozinha."
 }

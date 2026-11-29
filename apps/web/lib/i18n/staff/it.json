@@ -3611,5 +3611,15 @@
   "Refresh printer status": "Aggiorna lo stato della stampante",
   "Reject reservation for {name}": "Rifiuta la prenotazione di {name}",
   "Show production cost": "Mostra il costo di produzione",
-  "View cart · 1 item": "Vedi carrello · 1 articolo"
+  "View cart · 1 item": "Vedi carrello · 1 articolo",
+  "Save bill": "Salva conto",
+  "Saving bill…": "Salvataggio conto…",
+  "Add to order & save bill": "Aggiungi all'ordine e salva conto",
+  "Send to kitchen": "Invia in cucina",
+  "Sending to kitchen…": "Invio in cucina…",
+  "Add to order & send to kitchen": "Aggiungi all'ordine e invia in cucina",
+  "Kitchen tickets": "Ticket cucina",
+  "Counter-service branches that prepare food at the counter can turn off kitchen tickets. Orders become bills only — no KOT is created and nothing is sent to the Kitchen Display. QR, kiosk and online orders still reach the kitchen.": "Le filiali con servizio al banco che preparano il cibo al banco possono disattivare i ticket di cucina. Gli ordini diventano solo conti — nessun KOT viene creato e nulla viene inviato al Display Cucina. Gli ordini QR, chiosco e online raggiungono comunque la cucina.",
+  "Generate kitchen tickets": "Genera ticket cucina",
+  "On = every order creates a kitchen ticket (default). Off = counter service: orders are bills only, nothing goes to the Kitchen Display.": "Attivo = ogni ordine crea un ticket cucina (predefinito). Disattivo = servizio al banco: gli ordini sono solo conti, nulla va al Display Cucina."
 }

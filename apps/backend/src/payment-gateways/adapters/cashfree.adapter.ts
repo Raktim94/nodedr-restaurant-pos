@@ -165,10 +165,11 @@ export const cashfreeAdapter: PaymentGatewayAdapter = {
       throw new GatewayError('Webhook timestamp outside the allowed window');
     }
     return {
-      // Cashfree documents no event id, so the signed delivery itself is the id.
-      eventId: createHash('sha256')
-        .update(ts + rawBody)
-        .digest('hex'),
+      // Cashfree documents no event id, so the signed payload itself is the
+      // id. Hash only rawBody, NOT timestamp + rawBody: the signature already
+      // covers the timestamp for freshness, but including it in the dedup key
+      // makes a provider retry with a fresh timestamp look like a new event.
+      eventId: createHash('sha256').update(rawBody).digest('hex'),
       providerRef: extractLinkId(rawBody),
     };
   },

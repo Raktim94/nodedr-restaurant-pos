@@ -51,6 +51,7 @@ export function CartPanel({
   onScheduledForChange,
   branchId = null,
   taxMode = "INCLUSIVE",
+  ticketMode = "KDS",
 }: {
   lines: CartLine[];
   pauseLabels: ReadonlyMap<string, string>;
@@ -80,6 +81,7 @@ export function CartPanel({
   branchId?: string | null;
   /** EXCLUSIVE branches show a pre-tax-free subtotal: prices are grossed up in addLine. */
   taxMode?: "INCLUSIVE" | "EXCLUSIVE";
+  ticketMode?: "KDS" | "BILL_ONLY";
 }) {
   const fmt = useStaffFormat();
   const { t: translate, t } = useI18n();
@@ -279,10 +281,10 @@ export function CartPanel({
         {hasPaused && <p role="status" className="text-sm text-warning">{t("menu.removePaused")}</p>}
         <Button className="h-11 w-full" disabled={!canSubmit} onClick={onSubmit}>
           {isSubmitting
-            ? translate("Sending to kitchen…")
+            ? translate(ticketMode === "BILL_ONLY" ? "Saving bill…" : "Sending to kitchen…")
             : existingOrderNumber
-              ? translate("Add to order & send to kitchen")
-              : translate("Send to kitchen")}
+              ? translate(ticketMode === "BILL_ONLY" ? "Add to order & save bill" : "Add to order & send to kitchen")
+              : translate(ticketMode === "BILL_ONLY" ? "Save bill" : "Send to kitchen")}
         </Button>
         {onViewExistingOrder && existingOrderNumber && (
           <Button type="button" variant="outline" className="h-11 w-full" onClick={onViewExistingOrder}>{translate("View bill #{existingOrderNumber} & take payment", { existingOrderNumber })}</Button>

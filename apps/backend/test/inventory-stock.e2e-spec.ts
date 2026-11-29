@@ -167,6 +167,33 @@ run('Sales drive inventory (e2e)', () => {
     expect(await stockOf(id.flour)).toBe(92);
   });
 
+  it('deducts stock exactly once per order when two DIFFERENT orders sell the same tracked ingredient in parallel', async () => {
+    // Regression guard for the ingredient FOR UPDATE lock in
+    // StockService.consumeStock. The existing parallel test uses two checkouts
+    // of the SAME order, where the order status CAS rolls back the loser even
+    // if the ingredient lock is broken. Two distinct orders exercise the real
+    // lost-update race: both read the same balance and write back without the
+    // lock would land at (before - qty1*2) instead of (before - qty1*2 - qty2*2).
+    const before = await stockOf(id.flour);
+    const a = await newOrder([{ menuItemId: id.recipe, quantity: 2 }]);
+    const b = await newOrder([{ menuItemId: id.recipe, quantity: 3 }]);
+    const movesBefore = (await movements(id.flour)).filter(
+      (m) => m.type === 'CONSUMPTION',
+    ).length;
+
+    const results = await Promise.all([pay(a), pay(b)]);
+    expect(results.filter((r) => r.status === 201)).toHaveLength(2);
+
+    // 2*2 + 3*2 = 10 units of flour consumed in total.
+    expect(await stockOf(id.flour)).toBe(before - 10);
+    const consumption = (await movements(id.flour)).filter(
+      (m) => m.type === 'CONSUMPTION',
+    );
+    expect(consumption).toHaveLength(movesBefore + 2);
+    expect(consumption.filter((m) => m.orderId === a.id)).toHaveLength(1);
+    expect(consumption.filter((m) => m.orderId === b.id)).toHaveLength(1);
+  });
+
   it('leaves stock alone when an unpaid order is cancelled', async () => {
     const before = await stockOf(id.flour);
     const order = await newOrder([{ menuItemId: id.recipe, quantity: 7 }]);

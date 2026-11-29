@@ -217,7 +217,6 @@
   "Add this URL to the webhooks for your {mode} account in the {name} dashboard. It must be reachable from the internet (a Cloudflare Tunnel works). Test and Live use different URLs so they never mix.": "Añade esta URL a los webhooks de tu cuenta de {mode} en el panel de {name}. La URL debe ser accesible desde internet (por ejemplo, mediante Cloudflare Tunnel). Los entornos de prueba y producción utilizan URL distintas para mantenerse separados.",
   "Add to box": "Añadir a caja",
   "Add to cart": "Añadir a la cesta",
-  "Add to order & send to kitchen": "Añadir al pedido y enviar a cocina",
   "Add to stock": "Añadir a las existencias",
   "Add to waitlist": "Añadir a la lista de espera",
   "Add webhook": "Añadir webhook",
@@ -2563,11 +2562,9 @@
   "Send signed order and reservation events to your own systems, with delivery history and retries.": "Envía eventos firmados de pedidos y reservas a tus sistemas, con historial de envíos y reintentos.",
   "Send test": "Enviar prueba",
   "Send test print": "Enviar impresión de prueba",
-  "Send to kitchen": "Enviar a cocina",
   "Send to kitchen anyway": "Enviar a cocina de todos modos",
   "Sending saved changes…": "Enviando los cambios guardados…",
   "Sending saved updates…": "Enviando actualizaciones guardadas…",
-  "Sending to kitchen…": "Enviando a cocina…",
   "Sent": "Enviado",
   "Sent through your own SMTP server at 06:00 branch time.": "Se envía por tu servidor SMTP a las 06:00, hora de la sucursal.",
   "Sent to the thermal printer": "Enviado a la impresora térmica",
@@ -3611,5 +3608,15 @@
   "Delete table {name}": "Eliminar mesa {name}",
   "Refresh printer status": "Actualizar estado de la impresora",
   "More options": "Más opciones",
-  "View cart · 1 item": "Ver carrito · 1 artículo"
+  "View cart · 1 item": "Ver carrito · 1 artículo",
+  "Save bill": "Guardar cuenta",
+  "Saving bill…": "Guardando cuenta…",
+  "Add to order & save bill": "Añadir al pedido y guardar cuenta",
+  "Send to kitchen": "Enviar a cocina",
+  "Sending to kitchen…": "Enviando a cocina…",
+  "Add to order & send to kitchen": "Añadir al pedido y enviar a cocina",
+  "Kitchen tickets": "Tickets de cocina",
+  "Counter-service branches that prepare food at the counter can turn off kitchen tickets. Orders become bills only — no KOT is created and nothing is sent to the Kitchen Display. QR, kiosk and online orders still reach the kitchen.": "Las sucursales de mostrador que preparan comida en el mostrador pueden desactivar los tickets de cocina. Los pedidos se convierten en cuentas solamente — no se crea KOT y nada se envía a la Pantalla de Cocina. Los pedidos por QR, quiosco y en línea siguen llegando a la cocina.",
+  "Generate kitchen tickets": "Generar tickets de cocina",
+  "On = every order creates a kitchen ticket (default). Off = counter service: orders are bills only, nothing goes to the Kitchen Display.": "Activado = cada pedido crea un ticket de cocina (predeterminado). Desactivado = servicio de mostrador: los pedidos son solo cuentas, nada va a la Pantalla de Cocina."
 }

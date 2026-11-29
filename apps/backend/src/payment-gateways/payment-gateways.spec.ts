@@ -145,7 +145,7 @@ describe('Cashfree webhook verification', () => {
   const ctx = { mode: 'TEST' as const, credentials: { clientSecret: secret } };
   const body =
     '{"data":{"link_id":"abc123","link_status":"PAID"},"type":"PAYMENT_LINK_EVENT"}';
-  it('verifies base64(HMAC(timestamp+body))', () => {
+  it('verifies base64(HMAC(timestamp+body)) and dedups by body, not timestamp', () => {
     const ts = String(Date.now());
     const r = cashfreeAdapter.verifyWebhook(
       ctx,
@@ -156,11 +156,19 @@ describe('Cashfree webhook verification', () => {
       body,
     );
     expect(r.providerRef).toBe('abc123');
-    expect(r.eventId).toBe(
-      createHash('sha256')
-        .update(ts + body)
-        .digest('hex'),
+    // The dedup id must NOT include the timestamp: a provider retry carrying
+    // the same payload with a fresh timestamp must still be recognised as a
+    // duplicate (signature freshness is enforced separately above).
+    expect(r.eventId).toBe(createHash('sha256').update(body).digest('hex'));
+    const later = cashfreeAdapter.verifyWebhook(
+      ctx,
+      {
+        'x-webhook-signature': b64(secret, String(Date.now()) + body),
+        'x-webhook-timestamp': String(Date.now()),
+      },
+      body,
     );
+    expect(later.eventId).toBe(r.eventId);
   });
   it('rejects a validly signed but stale timestamp (replay)', () => {
     const ts = String(Date.now() - 10 * 60_000);

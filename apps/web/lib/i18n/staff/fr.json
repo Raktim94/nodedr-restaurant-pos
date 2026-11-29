@@ -3611,5 +3611,15 @@
   "Delete table {name}": "Supprimer la table {name}",
   "Refresh printer status": "Actualiser l'état de l'imprimante",
   "More options": "Plus d'options",
-  "View cart · 1 item": "Voir le panier · 1 article"
+  "View cart · 1 item": "Voir le panier · 1 article",
+  "Save bill": "Enregistrer la note",
+  "Saving bill…": "Enregistrement de la note…",
+  "Add to order & save bill": "Ajouter à la commande et enregistrer la note",
+  "Send to kitchen": "Envoyer en cuisine",
+  "Sending to kitchen…": "Envoi en cuisine…",
+  "Add to order & send to kitchen": "Ajouter à la commande et envoyer en cuisine",
+  "Kitchen tickets": "Tickets de cuisine",
+  "Counter-service branches that prepare food at the counter can turn off kitchen tickets. Orders become bills only — no KOT is created and nothing is sent to the Kitchen Display. QR, kiosk and online orders still reach the kitchen.": "Les succursales de comptoir qui préparent la nourriture au comptoir peuvent désactiver les tickets de cuisine. Les commandes deviennent des notes seulement — aucun KOT n'est créé et rien n'est envoyé à l'Affichage Cuisine. Les commandes QR, kiosque et en ligne atteignent toujours la cuisine.",
+  "Generate kitchen tickets": "Générer des tickets de cuisine",
+  "On = every order creates a kitchen ticket (default). Off = counter service: orders are bills only, nothing goes to the Kitchen Display.": "Activé = chaque commande crée un ticket de cuisine (par défaut). Désactivé = service de comptoir : les commandes sont des notes seulement, rien ne va à l'Affichage Cuisine."
 }

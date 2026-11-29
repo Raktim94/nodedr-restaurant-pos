@@ -241,6 +241,32 @@ describe('webhooks', () => {
     expect(orders.checkout).toHaveBeenCalledTimes(1);
   });
 
+  it('serialises concurrent deliveries of the same event: only one refreshes', async () => {
+    const { svc, orders } = setup();
+    fake.verifyWebhook.mockReturnValue({
+      eventId: 'e-race',
+      providerRef: 'ref1',
+    });
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    fake.fetchStatus.mockImplementation(async () => {
+      await gate;
+      return paid();
+    });
+    const body = '{"status":"paid"}';
+    const one = svc.webhook('r1', 'fake', 'LIVE', {}, body);
+    const two = svc.webhook('r1', 'fake', 'LIVE', {}, body);
+    // Let the first caller reach the awaited refresh before releasing it.
+    await new Promise((r) => setImmediate(r));
+    release();
+    const results = await Promise.all([one, two]);
+    expect(results.map((r) => r.duplicate).sort()).toEqual([false, true]);
+    expect(fake.fetchStatus).toHaveBeenCalledTimes(1);
+    expect(orders.checkout).toHaveBeenCalledTimes(1);
+  });
+
   it('does not acknowledge a legacy-only match before refreshing', async () => {
     const { svc, orders, events } = setup();
     events.add('ev_legacy'); // row written by the old deployment

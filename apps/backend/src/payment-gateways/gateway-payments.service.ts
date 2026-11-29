@@ -46,6 +46,13 @@ export class WebhookRejected extends Error {}
 export class GatewayPaymentsService {
   private readonly logger = new Logger(GatewayPaymentsService.name);
   private readonly lastFetch = new Map<string, number>();
+  // Serialises concurrent deliveries of the SAME signed event inside one
+  // process. The DB unique key handles sequential deliveries and other
+  // instances, but the check-then-record window below spans an awaited
+  // refresh(), so two simultaneous copies can both pass the findUnique check
+  // and both hit the provider. The first caller owns processing; the rest
+  // await it and are told it was a duplicate.
+  private readonly inFlightWebhooks = new Map<string, Promise<void>>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -474,36 +481,56 @@ export class GatewayPaymentsService {
         ? [verified.legacyEventId]
         : []),
     ];
-    const seen = await this.prisma.gatewayWebhookEvent.findUnique({
-      where: {
-        provider_mode_eventId: { provider, mode, eventId: verified.eventId },
-      },
+    const flightKey = `${provider}:${mode}:${verified.eventId}`;
+    const inFlight = this.inFlightWebhooks.get(flightKey);
+    if (inFlight) {
+      await inFlight;
+      return { duplicate: true };
+    }
+    // Claim the key synchronously before ANY await, so a second delivery
+    // arriving in the same tick sees the in-flight promise and waits.
+    let finish!: () => void;
+    const claim = new Promise<void>((resolve) => {
+      finish = resolve;
     });
-    if (seen) return { duplicate: true };
+    this.inFlightWebhooks.set(flightKey, claim);
 
-    if (verified.providerRef) {
-      const p = await this.prisma.gatewayPayment.findFirst({
+    try {
+      const seen = await this.prisma.gatewayWebhookEvent.findUnique({
         where: {
-          restaurantId,
-          provider,
-          mode,
-          providerRef: verified.providerRef,
+          provider_mode_eventId: { provider, mode, eventId: verified.eventId },
         },
       });
-      // Bypass the polling throttle: a signed event is a reason to look now.
-      if (p) {
-        this.lastFetch.delete(p.id);
-        await this.refresh(p.id);
+      if (seen) return { duplicate: true };
+
+      if (verified.providerRef) {
+        const p = await this.prisma.gatewayPayment.findFirst({
+          where: {
+            restaurantId,
+            provider,
+            mode,
+            providerRef: verified.providerRef,
+          },
+        });
+        // Bypass the polling throttle: a signed event is a reason to look now.
+        if (p) {
+          this.lastFetch.delete(p.id);
+          await this.refresh(p.id);
+        }
       }
+      // Recorded only after successful handling, so a failure is retried by
+      // the provider.
+      await this.prisma.gatewayWebhookEvent
+        .createMany({
+          data: keys.map((eventId) => ({ provider, mode, eventId })),
+          skipDuplicates: true,
+        })
+        .catch(() => undefined);
+      return { duplicate: false };
+    } finally {
+      this.inFlightWebhooks.delete(flightKey);
+      finish();
     }
-    // Recorded only after successful handling, so a failure is retried by the provider.
-    await this.prisma.gatewayWebhookEvent
-      .createMany({
-        data: keys.map((eventId) => ({ provider, mode, eventId })),
-        skipDuplicates: true,
-      })
-      .catch(() => undefined);
-    return { duplicate: false };
   }
 
   // ----- refunds -------------------------------------------------------------
