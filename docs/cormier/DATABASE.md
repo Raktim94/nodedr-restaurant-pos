@@ -13,11 +13,16 @@ Schéma : `apps/backend/prisma/schema.prisma` (PostgreSQL 16, Prisma 6, 132 mod�
 | Stock | StockLocation, StockBatch, StockTransfer, ProductRecipe, Preparation, ProductionRun |
 | Caisse | CashClosing (unique `branchId + businessDate`) |
 
+## Extensions Cormier livrées
+| Migration | Contenu |
+|---|---|
+| `20261129180000_cormier_service_zones` | Table `service_zones` (`branchId`, `name` unique par branche, `sortOrder`, `isActive`) ; colonne `orders.serviceZoneId` (FK `NO ACTION`, index). Une zone utilisée n'est jamais supprimée, seulement désactivée. L'historique des changements de zone est dans `audit_logs` (`order.zone_changed`) plutôt que dans une table `OrderZoneChange` dédiée (D-011). |
+
 ## Extensions Cormier prévues (à valider avant migration)
 Conventions : migrations nommées `*_cormier_<sujet>`, ajouts plutôt que modifications de colonnes existantes, montants `Decimal(14,2)`, taux `Decimal(18,8)`.
 
 - **Customer** : `customerType` (WALK_IN, HOTEL_GUEST, REGULAR, CORPORATE, PERSONAL_CREDIT, EMPLOYEE, VIP, JBS_COURTESY), `roomNumber`, `idDocumentType`, `idDocumentLast4` (jamais le numéro complet en clair hors champ chiffré), `externalPmsId`.
-- **ServiceZone** : PLAGE, TERRASSE, RESTAURANT, BAR, CHAMBRE (configurable) ; `Order.zoneId`, historique `OrderZoneChange`.
+- ~~ServiceZone~~ : livré (voir ci-dessus).
 - **ExchangeRate** : `fromCurrency`, `toCurrency`, `rate`, `effectiveAt`, `setBy`.
 - **Payment** : `currency`, `amountOriginal`, `exchangeRate`, `amountBase` (HTG).
 - **CreditAccount** : `type` (PERSONAL, CORPORATE, ROOM, JBS, PREPAID), `customerId`/`companyName`, `limit`, `balance`, `openedAt`, `dueAt`, `responsibleUserId`, `status` ; **CreditAccountEntry** (charge, paiement, ajustement).

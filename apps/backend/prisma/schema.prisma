@@ -116,6 +116,7 @@ model Branch {
   restaurant        Restaurant         @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   attendance        Attendance[]
   deliveryZones     DeliveryZone[]
+  serviceZones      ServiceZone[]
   shifts            Shift[]
   leaveRequests     LeaveRequest[]
   payrollRuns       PayrollRun[]
@@ -1722,6 +1723,11 @@ model Order {
   customerId String?
   customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
 
+  // Cormier: where the guest is being served (beach, terrace, bar, room…).
+  // Independent of the table, which stays optional; changing it never touches the bill.
+  serviceZoneId String?
+  serviceZone   ServiceZone? @relation(fields: [serviceZoneId], references: [id], onDelete: NoAction)
+
   createdById String
   createdBy   User   @relation("OrderCreatedBy", fields: [createdById], references: [id])
 
@@ -1815,6 +1821,7 @@ model Order {
   @@unique([branchId, clientRequestId])
   @@unique([branchId, externalSource, externalOrderId])
   @@index([branchId, status])
+  @@index([serviceZoneId])
   @@index([branchId, deliveryStatus])
   @@index([integrationKeyId])
   @@map("orders")
@@ -2158,6 +2165,27 @@ model DeliveryZone {
 
   @@index([branchId, isActive])
   @@map("delivery_zones")
+}
+
+// Cormier: service zones (Plage, Terrasse, Restaurant, Bar, Chambre…), configured
+// per branch by an admin. A zone used by any order is deactivated, never deleted,
+// so past bills keep where they were served.
+model ServiceZone {
+  id       String @id @default(cuid())
+  branchId String
+  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  name      String
+  sortOrder Int     @default(0)
+  isActive  Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orders    Order[]
+
+  @@unique([branchId, name])
+  @@index([branchId, isActive])
+  @@map("service_zones")
 }
 
 // Guest "call waiter" / "ask for bill" from the table QR page (Phase 5).

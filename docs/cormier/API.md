@@ -6,11 +6,23 @@
 - MCP : `/api/v1/mcp` (clés personnelles) — jamais dans un site web.
 - Temps réel : Socket.IO (commandes, KDS).
 
+## Endpoints Cormier livrés
+| Méthode | Route | Permission | Rôle |
+|---|---|---|---|
+| GET | `/api/v1/service-zones?branchId=&all=1` | `orders.create` | Zones actives (`all=1` : inactives incluses) |
+| POST | `/api/v1/service-zones?branchId=` | `tables.manage` | Créer une zone `{name, sortOrder?, isActive?}` (409 si nom déjà pris) |
+| POST | `/api/v1/service-zones/defaults?branchId=` | `tables.manage` | Créer Plage, Terrasse, Restaurant, Bar, Chambre si la branche n'a aucune zone (idempotent) |
+| PATCH | `/api/v1/service-zones/:id?branchId=` | `tables.manage` | Renommer, réordonner, activer/désactiver |
+| DELETE | `/api/v1/service-zones/:id?branchId=` | `tables.manage` | Supprime une zone jamais utilisée ; sinon la désactive |
+| POST | `/api/v1/orders` | `orders.create` | Accepte `serviceZoneId` ; `tableId` reste facultatif, y compris en `DINE_IN` |
+| PATCH | `/api/v1/orders/:id` | `orders.edit` | Accepte `serviceZoneId` (ou `null`) : changement de zone audité `order.zone_changed` |
+
+Les commandes renvoient `serviceZone` (`id`, `name`, …) dans la liste des commandes ouvertes, le détail, le reçu et l'historique.
+
 ## Endpoints Cormier prévus
 | Méthode | Route | Rôle |
 |---|---|---|
 | GET | `/api/v1/cormier/accounts/search?q=` | Compte ouvert par nom, téléphone, chambre, numéro |
-| PATCH | `/api/v1/orders/:id/zone` | Changement de zone |
 | GET/POST | `/api/v1/cormier/exchange-rates` | Taux HTG/USD (historisé) |
 | POST | `/api/v1/orders/:id/payments` | Paiement avec `currency` (taux figé côté serveur) |
 | CRUD | `/api/v1/cormier/credit-accounts` | Comptes de crédit, relevés |

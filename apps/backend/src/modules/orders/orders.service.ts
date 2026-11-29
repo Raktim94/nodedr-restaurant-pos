@@ -82,7 +82,7 @@ export class OrdersService {
   async listOpen(branchId: string, tableId?: string) {
     return this.prisma.order.findMany({
       where: { branchId, status: 'OPEN', ...(tableId ? { tableId } : {}) },
-      include: { table: true, items: true, customer: true },
+      include: { table: true, items: true, customer: true, serviceZone: true },
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -93,6 +93,7 @@ export class OrdersService {
       include: {
         table: true,
         customer: true,
+        serviceZone: true,
         items: { include: { modifiers: true, menuItem: true } },
         kots: { include: { items: true, station: true } },
         payments: true,
@@ -124,6 +125,7 @@ export class OrdersService {
       include: {
         table: true,
         customer: true,
+        serviceZone: true,
         items: { include: { modifiers: true } },
         payments: true,
         branch: { include: { restaurant: true } },
@@ -294,6 +296,8 @@ export class OrdersService {
         throw new BadRequestException('Customer is invalid for this branch');
       }
     }
+    if (dto.serviceZoneId)
+      await this.assertServiceZone(branchId, dto.serviceZoneId);
 
     const lineInputs = dto.items.map((cartItem) =>
       this.buildLine(
@@ -403,6 +407,7 @@ export class OrdersService {
           tableId: dto.tableId,
           guestCount: dto.guestCount,
           customerId: dto.customerId,
+          serviceZoneId: dto.serviceZoneId,
           guestName: dto.guestName,
           notes: dto.notes,
           clientRequestId: options.clientRequestId,
@@ -722,7 +727,7 @@ export class OrdersService {
             }
           : {}),
       },
-      include: { table: true, customer: true, items: true },
+      include: { table: true, customer: true, items: true, serviceZone: true },
       orderBy: { createdAt: 'desc' },
       take: tab === 'history' ? 500 : 200,
     });
@@ -1242,6 +1247,20 @@ export class OrdersService {
 
   // Header corrections on an open bill. Moving to another table keeps the
   // order (and its tickets) intact and fixes both tables' status together.
+  // Cormier: a service zone must belong to this branch and be active.
+  private async assertServiceZone(branchId: string, serviceZoneId: string) {
+    const zone = await this.prisma.serviceZone.findFirst({
+      where: { id: serviceZoneId, branchId },
+      select: { isActive: true },
+    });
+    if (!zone) {
+      throw new BadRequestException('Service zone is invalid for this branch');
+    }
+    if (!zone.isActive) {
+      throw new BadRequestException('Service zone is inactive');
+    }
+  }
+
   async updateOrder(
     branchId: string,
     orderId: string,
@@ -1256,6 +1275,14 @@ export class OrdersService {
         select: { id: true },
       });
       if (!customer) throw new BadRequestException('Customer not found');
+    }
+
+    // Cormier: a zone change keeps every line and payment; only where the guest sits moves.
+    const zoneChanging =
+      dto.serviceZoneId !== undefined &&
+      dto.serviceZoneId !== order.serviceZoneId;
+    if (zoneChanging && dto.serviceZoneId) {
+      await this.assertServiceZone(branchId, dto.serviceZoneId);
     }
 
     const moving = dto.tableId && dto.tableId !== order.tableId;
@@ -1295,6 +1322,7 @@ export class OrdersService {
           ...(dto.customerId !== undefined
             ? { customerId: dto.customerId }
             : {}),
+          ...(zoneChanging ? { serviceZoneId: dto.serviceZoneId } : {}),
         },
       });
       if (moving) {
@@ -1315,13 +1343,23 @@ export class OrdersService {
     }
     await this.audit.record({
       userId,
-      action: moving ? 'order.table_changed' : 'order.edited',
+      action: moving
+        ? 'order.table_changed'
+        : zoneChanging
+          ? 'order.zone_changed'
+          : 'order.edited',
       entity: 'Order',
       entityId: orderId,
       metadata: {
         orderNumber: order.orderNumber,
         changes: dto as unknown as Prisma.InputJsonValue,
         fromTableId: order.tableId,
+        ...(zoneChanging
+          ? {
+              fromServiceZoneId: order.serviceZoneId,
+              toServiceZoneId: dto.serviceZoneId,
+            }
+          : {}),
       },
     });
     return this.getOrder(branchId, orderId);

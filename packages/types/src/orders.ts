@@ -97,6 +97,8 @@ export const createOrderSchema = z.object({
   tableId: z.string().optional(),
   guestCount: z.number().int().positive().optional(),
   customerId: z.string().optional(),
+  // Cormier: service zone (beach, terrace, room…); the table stays optional.
+  serviceZoneId: z.string().min(1).optional(),
   guestName: z.string().trim().min(1).max(60).optional(),
   notes: z.string().optional(),
   // Required when type is DELIVERY (validated against the branch's zones).
@@ -255,6 +257,8 @@ export const updateOrderSchema = z
     guestCount: z.number().int().min(1).max(100).nullable().optional(),
     notes: z.string().trim().max(500).nullable().optional(),
     customerId: z.string().min(1).nullable().optional(),
+    // Cormier: move the guest to another service zone without touching the bill.
+    serviceZoneId: z.string().min(1).nullable().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, "Nothing to change");
 export type UpdateOrderDto = z.infer<typeof updateOrderSchema>;
