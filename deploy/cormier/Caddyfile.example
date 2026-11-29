@@ -1,0 +1,11 @@
+# Cormier RMS — reverse proxy HTTPS pour la version en ligne de suivi (Contabo).
+# Remplacer rms-suivi.example.com par le sous-domaine réel (enregistrement DNS A
+# vers l'IP du VPS). Caddy obtient et renouvelle le certificat Let's Encrypt seul.
+rms-suivi.example.com {
+	encode gzip
+	reverse_proxy 127.0.0.1:1995
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Robots-Tag "noindex, nofollow"
+	}
+}
