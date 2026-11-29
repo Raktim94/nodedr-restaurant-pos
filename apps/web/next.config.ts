@@ -47,6 +47,15 @@ const nextConfig: NextConfig = {
   // socket.io's endpoint is literally "/socket.io/" — the backend 404s on the
   // slash-less form, so Next must not redirect it.
   skipTrailingSlashRedirect: true,
+  // Cormier RMS: the application is the validated V15.7 prototype (public/rms/), served
+  // as-is from the same origin as the API. The NodeDR screens stay reachable by their own
+  // routes while they are migrated (docs/cormier/UI_MIGRATION.md).
+  async redirects() {
+    return [
+      { source: "/", destination: "/rms/index.html", permanent: false },
+      { source: "/rms", destination: "/rms/index.html", permanent: false },
+    ];
+  },
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${BACKEND_URL}/api/:path*` },
