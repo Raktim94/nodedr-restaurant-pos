@@ -38,8 +38,8 @@ const toasts=()=>nodes.get('#toasts')?.innerHTML||'';
  await tick();
  d.setSel('k1');
  // Mode de paiement pas encore relié : refusé sans appel.
- d.setPay({cid:'k1',lines:[{m:'Crédit',cur:'HTG',amt:500,htg:500}],m:'Crédit',tip:0});await d.ACT.pok();
- assert.ok(!calls.some(c=>c.url.includes('/payments')),'crédit non envoyé');
+ d.setPay({cid:'k1',lines:[{m:'Compte chambre',cur:'HTG',amt:500,htg:500}],m:'Compte chambre',tip:0});await d.ACT.pok();
+ assert.ok(!calls.some(c=>c.url.includes('/payments')),'compte chambre (ASI PMS) non envoyé');
  // Paiement partiel puis paiement final en USD.
  d.setPay({cid:'k1',lines:[{m:'Cash HTG',cur:'HTG',amt:50,htg:50,cash:true}],m:'Cash HTG',tip:0});await d.ACT.pok();await tick();
  d.setPay({cid:'k1',lines:[{m:'Cash USD',cur:'USD',amt:20,htg:2600,cash:true}],m:'Cash USD',tip:0});await d.ACT.pok();await tick();

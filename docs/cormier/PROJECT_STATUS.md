@@ -45,7 +45,7 @@ Mis à jour : 29/11/2026 · Référence upstream : `77ed261` (NodeDR v1.47.0-3)
 | F-013 | Customer POS | Comptes multi-jours / multi-serveurs | Haute | NOT STARTED | F-010 | — | T02, T04 | — | — |
 | F-020 | Billing | Multidevise HTG/USD (D-003) | Haute | NOT STARTED | Phase 2 | — | T06, T21 | — | — |
 | F-021 | Billing | MonCash, NatCash, chèque | Haute | NOT STARTED | — | — | T05 | — | — |
-| F-022 | Billing | Comptes de crédit, JBS, prépayé | Haute | NOT STARTED | F-012 | — | T09, T10 | — | — |
+| F-022 | Billing | Comptes de crédit, JBS, prépayé (D-018) | Haute | IN TESTING | F-020a | 30/11/2026 | T09, T10 | e2e 6/6 ; parcours Chrome (ouverture de compte) | Essai Ricardo |
 | F-023 | Billing | Service charge + retrait de taxes (D-004) | Haute | NOT STARTED | F-002 | — | T09 | — | — |
 | F-070 | Intégrations | ASI PMS | Haute | BLOCKED | Version + doc API | — | T23, T24 | — | Obtenir la doc |
 | F-071 | Intégrations | QuickBooks | Moyenne | BLOCKED | Online/Desktop | — | T24 | — | Confirmer la version |

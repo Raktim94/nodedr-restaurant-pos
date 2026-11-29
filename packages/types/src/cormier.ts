@@ -107,6 +107,9 @@ export const CORMIER_PAYMENT_METHODS = {
   NatCash: ["HTG"],
   "Chèque": ["HTG", "USD"],
   Virement: ["HTG", "USD"],
+  // Étape 3b: charged to a customer account (accountId), in HTG.
+  "Crédit": ["HTG"],
+  "Compte prépayé": ["HTG"],
 } as const;
 export type CormierPaymentMethod = keyof typeof CORMIER_PAYMENT_METHODS;
 
@@ -120,6 +123,7 @@ export const posPaymentSchema = z.object({
         currency: z.enum(["HTG", "USD"]),
         amount: z.number().positive().max(100_000_000),
         reference: z.string().trim().max(80).optional(),
+        accountId: z.string().min(1).optional(),
       }),
     )
     .min(1)
@@ -177,3 +181,30 @@ export const cashCloseSchema = z.object({
   reason: z.string().trim().max(200).optional(),
 });
 export type CashCloseDto = z.infer<typeof cashCloseSchema>;
+
+// --- Comptes de crédit (étape 3b) --------------------------------------------
+
+export const CORMIER_CREDIT_TYPES = ["entreprise", "credit", "jbs", "prepaid", "employe"] as const;
+
+export const creditAccountSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  phone: z.string().trim().max(30).optional(),
+  type: z.enum(CORMIER_CREDIT_TYPES),
+  limit: z.number().nonnegative().max(100_000_000),
+  terms: z.number().int().min(0).max(365),
+  responsible: z.string().trim().min(2).max(80),
+  taxId: z.string().trim().max(40).optional(),
+});
+export type CreditAccountDto = z.infer<typeof creditAccountSchema>;
+
+export const creditStatusSchema = z.object({ status: z.enum(["Actif", "Suspendu"]) });
+export type CreditStatusDto = z.infer<typeof creditStatusSchema>;
+
+export const accountPaymentSchema = z.object({
+  clientRequestId: z.string().trim().min(8).max(80),
+  method: z.enum(["Cash HTG", "Cash USD", "Carte bancaire", "MonCash", "NatCash", "Chèque", "Virement"]),
+  currency: z.enum(["HTG", "USD"]).default("HTG"),
+  amount: z.number().positive().max(100_000_000),
+  reference: z.string().trim().min(2).max(80),
+});
+export type AccountPaymentDto = z.infer<typeof accountPaymentSchema>;

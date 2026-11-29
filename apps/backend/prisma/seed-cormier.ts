@@ -263,6 +263,15 @@ async function main() {
             idDocType: c.doc?.[0] ?? null,
             idDocNumber: c.doc?.[1] ?? null,
             creditLimit: c.limit ?? 0,
+            // Fictitious credit accounts of the V15.7 demo (étape 3b).
+            ...(['entreprise', 'credit', 'jbs', 'employe'].includes(c.type)
+              ? {
+                  creditStatus: 'Actif',
+                  creditTerms: 30,
+                  creditResponsible: c.name,
+                  creditOpenedAt: new Date(),
+                }
+              : {}),
           },
         },
       },

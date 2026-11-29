@@ -131,6 +131,16 @@
 - Fermeture (rapport Z) : caissier assigné ou `cash.manage` ; un écart exige un motif **et** un détenteur de `cash.manage` (en attendant le centre d'approbations à distance).
 - Statut : PROPOSÉE.
 
+## D-018 — Comptes de crédit et prépayés ; TCA des courtoisies JBS au cas par cas
+- Date : 30/11/2026 · Règle JBS validée par Ricardo (« C, cas par cas ») ; mise en œuvre proposée par Claude.
+- **Courtoisie JBS : aucune règle fiscale automatique.** La TCA (et le service) ne sont retirés que fiche par fiche, avec motif et justificatif, par un détenteur de `tax.exempt` (D-004). Mettre une fiche sur un compte JBS ne change pas les taxes.
+- Comptes : entreprise, crédit personnel, courtoisie JBS, employé, prépayé. Grand livre `cormier_account_entries` en HTG (imputations et paiements) ; solde = imputations − paiements ; un prépayé a un solde négatif (avoir).
+- Ouvrir, suspendre, réactiver un compte : nouvelle permission `credit.manage` (Propriétaire, Administrateur, Responsable de salle, Comptable).
+- Mise sur compte : compte suspendu = refus ; compte bloqué (impayé de plus de 30 jours) ou dépassement de plafond = `credit.manage` requis ; prépayé = jamais au-delà de l'avoir. Plafond 0 = sans plafond.
+- Paiement d'une créance ou acompte prépayé : référence obligatoire ; les espèces vont dans la caisse ouverte (attendu de caisse, rapport X).
+- Compte chambre (ASI PMS) : toujours bloqué (F-070).
+- Statut : PROPOSÉE (sauf la règle JBS, VALIDÉE).
+
 ## Décisions en attente
 - Intégrations : version ASI PMS + documentation API ; QuickBooks Online ou Desktop.
 - PIN sur place en complément du centre d'approbations (D-009).
