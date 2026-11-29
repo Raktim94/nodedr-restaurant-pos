@@ -40,6 +40,11 @@ enum TaxMode {
   EXCLUSIVE
 }
 
+enum TicketMode {
+  KDS
+  BILL_ONLY
+}
+
 model Restaurant {
   departments Department[]
   id          String       @id @default(cuid())
@@ -155,6 +160,7 @@ model Branch {
   taxLabel  String?
   taxId     String?
 
+  ticketMode TicketMode @default(KDS)
   // Online order / table-booking handling: false = staff must accept each
   // one from the dashboard; true = accepted automatically on arrival.
   autoConfirmOrders       Boolean @default(false)

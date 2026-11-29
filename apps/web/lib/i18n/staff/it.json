@@ -3611,5 +3611,11 @@
   "Refresh printer status": "Aggiorna lo stato della stampante",
   "Reject reservation for {name}": "Rifiuta la prenotazione di {name}",
   "Show production cost": "Mostra il costo di produzione",
-  "View cart · 1 item": "Vedi carrello · 1 articolo"
+  "View cart · 1 item": "Vedi carrello · 1 articolo",
+  "Save bill": "Salva conto",
+  "Saving bill…": "Salvataggio conto…",
+  "Add to order & save bill": "Aggiungi all'ordine e salva conto",
+  "Send to kitchen": "Invia in cucina",
+  "Sending to kitchen…": "Invio in cucina…",
+  "Add to order & send to kitchen": "Aggiungi all'ordine e invia in cucina"
 }

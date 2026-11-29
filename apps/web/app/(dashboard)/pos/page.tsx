@@ -55,6 +55,7 @@ function PosPageInner() {
   const { data: settings } = useDisplaySettings(branchId);
   const pauseLabels = useMenuPauseLabels(allItems, settings?.restaurant.timezone);
   const taxMode = settings?.branch.taxMode ?? "INCLUSIVE";
+  const ticketMode = settings?.branch.ticketMode ?? "KDS";
   const { note, clear: clearNote, toast } = useNoteToast();
   const floorsQuery = useFloors(branchId);
   const floors = floorsQuery.data;
@@ -490,6 +491,7 @@ function PosPageInner() {
                 onScheduledForChange={setScheduledFor}
                 branchId={branchId}
                 taxMode={taxMode}
+                ticketMode={ticketMode}
               />
             )}
           </Card>

@@ -3156,9 +3156,24 @@ export class OrdersService {
       include: { items: true },
     });
     for (const order of due) {
-      await this.prisma.$transaction((tx) =>
+      const branch = await this.prisma.branch.findUnique({
+        where: { id: order.branchId },
+        select: { ticketMode: true },
+      });
+      // BILL_ONLY branches have no kitchen to release to for counter-service
+      // (staff POS) orders — skip them so they don't get re-processed.
+      if (branch?.ticketMode === 'BILL_ONLY' && order.channel === 'STAFF') {
+        // Clear scheduledFor so this order isn't re-evaluated every run.
+        await this.prisma.order.update({
+          where: { id: order.id },
+          data: { scheduledFor: null },
+        });
+        continue;
+      }
+      const created = await this.prisma.$transaction((tx) =>
         this.generateKots(tx, order.id, order.branchId, order.items),
       );
+      if (!created) continue;
       this.realtime.emitToBranch(order.branchId, 'kot.updated', {
         orderId: order.id,
       });
@@ -3188,7 +3203,21 @@ export class OrdersService {
     orderId: string,
     branchId: string,
     orderItems: { id: string; menuItemId: string }[],
-  ) {
+  ): Promise<boolean> {
+    // Branches that do not run a Kitchen Display opt out of kitchen tickets
+    // for counter-service (staff POS) orders: those are bills only. QR, kiosk
+    // and online orders still reach the kitchen so food gets prepared.
+    const branch = await tx.branch.findUnique({
+      where: { id: branchId },
+      select: { ticketMode: true },
+    });
+    const order = await tx.order.findUnique({
+      where: { id: orderId },
+      select: { channel: true },
+    });
+    if (branch?.ticketMode === 'BILL_ONLY' && order?.channel === 'STAFF') {
+      return false;
+    }
     const stationLookup = await tx.menuItem.findMany({
       where: { id: { in: orderItems.map((i) => i.menuItemId) } },
       select: { id: true, stationId: true },
@@ -3223,6 +3252,7 @@ export class OrdersService {
         stationId,
       });
     }
+    return true;
   }
 
   // Moves a kitchen ticket one step forward (NEW -> ACCEPTED -> PREPARING ->

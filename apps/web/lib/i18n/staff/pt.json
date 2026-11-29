@@ -3611,5 +3611,11 @@
   "Delete table {name}": "Excluir mesa {name}",
   "Refresh printer status": "Atualizar status da impressora",
   "More options": "Mais opções",
-  "View cart · 1 item": "Ver carrinho · 1 item"
+  "View cart · 1 item": "Ver carrinho · 1 item",
+  "Save bill": "Salvar conta",
+  "Saving bill…": "Salvando conta…",
+  "Add to order & save bill": "Adicionar ao pedido e salvar conta",
+  "Send to kitchen": "Enviar para cozinha",
+  "Sending to kitchen…": "Enviando para cozinha…",
+  "Add to order & send to kitchen": "Adicionar ao pedido e enviar para cozinha"
 }

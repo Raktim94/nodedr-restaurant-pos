@@ -3611,5 +3611,11 @@
   "Delete table {name}": "Supprimer la table {name}",
   "Refresh printer status": "Actualiser l'état de l'imprimante",
   "More options": "Plus d'options",
-  "View cart · 1 item": "Voir le panier · 1 article"
+  "View cart · 1 item": "Voir le panier · 1 article",
+  "Save bill": "Enregistrer la note",
+  "Saving bill…": "Enregistrement de la note…",
+  "Add to order & save bill": "Ajouter à la commande et enregistrer la note",
+  "Send to kitchen": "Envoyer en cuisine",
+  "Sending to kitchen…": "Envoi en cuisine…",
+  "Add to order & send to kitchen": "Ajouter à la commande et envoyer en cuisine"
 }
