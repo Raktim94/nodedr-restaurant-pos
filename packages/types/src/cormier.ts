@@ -149,3 +149,31 @@ export type PosZoneDto = z.infer<typeof posZoneSchema>;
 
 export const posRateSchema = z.object({ usd: z.number().min(1).max(100_000) });
 export type PosRateDto = z.infer<typeof posRateSchema>;
+
+// --- Caisse (étape 3a) -----------------------------------------------------
+
+export const cashOpenSchema = z.object({
+  cashierId: z.string().min(1),
+  floatHtg: z.number().nonnegative().max(100_000_000),
+  floatUsd: z.number().nonnegative().max(1_000_000),
+});
+export type CashOpenDto = z.infer<typeof cashOpenSchema>;
+
+export const cashMoveSchema = z
+  .object({
+    kind: z.enum(["in", "out", "nosale"]),
+    currency: z.enum(["HTG", "USD"]).optional(),
+    amount: z.number().positive().max(100_000_000).optional(),
+    reason: z.string().trim().min(2).max(120),
+  })
+  .refine((v) => v.kind === "nosale" || (v.currency && v.amount), {
+    message: "Currency and amount are required for a cash in / out",
+  });
+export type CashMoveDto = z.infer<typeof cashMoveSchema>;
+
+export const cashCloseSchema = z.object({
+  countedHtg: z.number().nonnegative().max(100_000_000),
+  countedUsd: z.number().nonnegative().max(1_000_000),
+  reason: z.string().trim().max(200).optional(),
+});
+export type CashCloseDto = z.infer<typeof cashCloseSchema>;

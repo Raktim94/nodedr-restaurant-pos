@@ -27,6 +27,7 @@ run('Cormier: encaissement (e2e)', () => {
   let items: { id: string; p: number }[];
   let cid: string;
   let rate: number;
+  let cashierId: string;
 
   const agentFor = async (role: string) => {
     const roles = (await owner.get('/api/v1/users/roles').expect(200)).body as {
@@ -75,6 +76,12 @@ run('Cormier: encaissement (e2e)', () => {
       .send({ email: 'owner@demo.local', password: 'Password123!' })
       .expect(201);
     cashier = await agentFor('CASHIER');
+    cashierId = (await cashier.get('/api/v1/auth/me').expect(200)).body.user.id;
+    // Cash goes through an open register (étape 3a).
+    await owner
+      .post(`/api/v1/cormier/pos/cash/open${q}`)
+      .send({ cashierId, floatHtg: 5000, floatUsd: 100 })
+      .expect(201);
     waiter = await agentFor('WAITER');
     const boot = (
       await owner.get(`/api/v1/cormier/pos/bootstrap${q}`).expect(200)
@@ -337,5 +344,112 @@ run('Cormier: encaissement (e2e)', () => {
     expect(boot.customers.find((c: { id: string }) => c.id === c3).zone).toBe(
       zones[0],
     );
+  });
+
+  describe('caisse (étape 3a)', () => {
+    const X = async () =>
+      (await cashier.get(`/api/v1/cormier/pos/cash${q}`).expect(200)).body;
+
+    it('only cash.manage opens or reassigns the register', async () => {
+      await cashier
+        .post(`/api/v1/cormier/pos/cash/open${q}`)
+        .send({ cashierId, floatHtg: 0, floatUsd: 0 })
+        .expect(403);
+      const boot = (
+        await cashier.get(`/api/v1/cormier/pos/bootstrap${q}`).expect(200)
+      ).body;
+      expect(boot.cash).toMatchObject({ open: true, cashierId });
+      expect(boot.paylog.length).toBeGreaterThan(0);
+    });
+
+    it('expected cash per currency follows cash payments, change and cash in / out', async () => {
+      const before = (await X()).x.expected;
+      await cashier
+        .post(`/api/v1/cormier/pos/cash/move${q}`)
+        .send({
+          kind: 'out',
+          currency: 'HTG',
+          amount: 1000,
+          reason: 'Achat urgent',
+        })
+        .expect(201);
+      await cashier
+        .post(`/api/v1/cormier/pos/cash/move${q}`)
+        .send({
+          kind: 'in',
+          currency: 'USD',
+          amount: 20,
+          reason: 'Fonds de change',
+        })
+        .expect(201);
+      await cashier
+        .post(`/api/v1/cormier/pos/cash/move${q}`)
+        .send({ kind: 'nosale', reason: 'Faire de la monnaie' })
+        .expect(201);
+      await waiter
+        .post(`/api/v1/cormier/pos/cash/move${q}`)
+        .send({ kind: 'out', currency: 'HTG', amount: 1, reason: 'Essai' })
+        .expect(403);
+      const after = (await X()).x.expected;
+      expect(after.HTG).toBe(r2(before.HTG - 1000));
+      expect(after.USD).toBe(r2(before.USD + 20));
+    });
+
+    it('a variance needs a reason and a manager; the exact count closes (Z, TEST 21)', async () => {
+      const exp = (await X()).x.expected;
+      await cashier
+        .post(`/api/v1/cormier/pos/cash/close${q}`)
+        .send({ countedHtg: exp.HTG - 200, countedUsd: exp.USD })
+        .expect(400);
+      await cashier
+        .post(`/api/v1/cormier/pos/cash/close${q}`)
+        .send({
+          countedHtg: exp.HTG - 200,
+          countedUsd: exp.USD,
+          reason: 'Erreur de rendu',
+        })
+        .expect(403);
+      const z = await cashier
+        .post(`/api/v1/cormier/pos/cash/close${q}`)
+        .send({ countedHtg: exp.HTG, countedUsd: exp.USD })
+        .expect(201);
+      expect(z.body.z.variance).toEqual({ HTG: 0, USD: 0 });
+      expect((await X()).open).toBe(false);
+    });
+
+    it('no cash payment while the register is closed', async () => {
+      const c4 = (
+        await waiter
+          .post(`/api/v1/cormier/pos/customers${q}`)
+          .send({ name: `Caisse ${tag}` })
+          .expect(201)
+      ).body.id;
+      await waiter
+        .post(`/api/v1/cormier/pos/customers/${c4}/rounds${q}`)
+        .send({ clientRequestId: rid(), items: [{ pid: items[0].id, q: 1 }] })
+        .expect(201);
+      const r = await cashier
+        .post(`/api/v1/cormier/pos/customers/${c4}/payments${q}`)
+        .send({
+          clientRequestId: rid(),
+          lines: [{ method: 'Cash HTG', currency: 'HTG', amount: 10 }],
+        })
+        .expect(409);
+      expect(JSON.stringify(r.body)).toContain('CASH_CLOSED');
+      await cashier
+        .post(`/api/v1/cormier/pos/customers/${c4}/payments${q}`)
+        .send({
+          clientRequestId: rid(),
+          lines: [
+            {
+              method: 'MonCash',
+              currency: 'HTG',
+              amount: 10,
+              reference: 'MC-1',
+            },
+          ],
+        })
+        .expect(201);
+    });
   });
 });

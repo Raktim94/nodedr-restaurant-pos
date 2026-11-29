@@ -14,6 +14,7 @@ import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { OrdersService } from '../orders/orders.service';
 import { CormierBillingService } from './cormier-billing.service';
+import { CormierCashService } from './cormier-cash.service';
 import { CustomerLockService } from './customer-lock.service';
 import { ficheTotals } from './cormier-pos.totals';
 
@@ -85,10 +86,11 @@ export class CormierPosService {
     private readonly audit: AuditService,
     private readonly lock: CustomerLockService,
     private readonly billing: CormierBillingService,
+    private readonly cash: CormierCashService,
   ) {}
 
   async bootstrap(user: SessionUser, branchId: string) {
-    const [items, zones, customers, orders, held, usd, closed] =
+    const [items, zones, customers, orders, held, usd, closed, register] =
       await Promise.all([
         this.prisma.menuItem.findMany({
           where: { branchId, isActive: true },
@@ -112,6 +114,7 @@ export class CormierPosService {
         }),
         this.billing.usdRate(branchId),
         this.closedToday(branchId),
+        this.cash.view(branchId),
       ]);
 
     const userIds = new Set<string>();
@@ -262,6 +265,8 @@ export class CormierPosService {
       accounts,
       tickets,
       closed,
+      cash: register.cash,
+      paylog: register.paylog,
     };
   }
 

@@ -123,6 +123,14 @@
 - Aucun déploiement automatique (règle CLAUDE.md).
 - Statut : VALIDÉE.
 
+## D-017 — Caisse Cormier (sessions en HTG et USD)
+- Date : 30/11/2026 · Proposée par Claude, à valider par Ricardo.
+- Une session par caisse (« Caisse 1 », mode caisse centrale ; le modèle accepte plusieurs caisses plus tard). Ouverture, assignation et réassignation : nouvelle permission `cash.manage` (Propriétaire, Administrateur, Responsable de salle).
+- Fonds, attendu et comptage séparés en HTG et en USD. Attendu = fonds + paiements espèces (rendu déduit) + entrées − sorties. Chaque paiement est rattaché à la session ouverte ; **pas d'espèces encaissées caisse fermée** (carte, MonCash, etc. restent possibles).
+- Entrée / sortie d'espèces et ouverture du tiroir sans vente : caissier assigné ou `cash.manage`, motif obligatoire, journalisé.
+- Fermeture (rapport Z) : caissier assigné ou `cash.manage` ; un écart exige un motif **et** un détenteur de `cash.manage` (en attendant le centre d'approbations à distance).
+- Statut : PROPOSÉE.
+
 ## Décisions en attente
 - Intégrations : version ASI PMS + documentation API ; QuickBooks Online ou Desktop.
 - PIN sur place en complément du centre d'approbations (D-009).

@@ -1769,6 +1769,7 @@ if(e.target.id==='lang'){lang=e.target.value;document.documentElement.lang=lang;
 document.addEventListener('submit',e=>{const f=e.target;if(f.id==='fsup')return;e.preventDefault();approvalSource={form:{id:f.id,v:f.dataset.v||'',h:f.dataset.h||'',u:f.dataset.u||''},action:e.submitter?.dataset.k||'',fields:approvalFields(f)};
 if(f.id==='fliveadm'||f.id==='fliveenroll'||f.id==='fliveownpin'){liveSubmit(f);return}
 if(LIVE&&['fc','fdisc','ftx'].includes(f.id)){livePosSubmit(f);return}
+if(LIVE&&['fas','fmv','fns','fcl'].includes(f.id)){liveCashSubmit(f);return}
 if(LIVE&&LIVE_PENDING_FORMS.includes(f.id)){livePending();return}
 if(f.id==='fask'){const v=String($('#askv')?.value??'').trim();if(!v)return toast('Valeur obligatoire.');const cb=askCb;askCb=null;close();if(cb)cb(v);return}
 if(f.id==='faccess'){if(!managementUser(me))return;const u=USERS.find(x=>x.id===f.dataset.v);if(!u)return;if(!canEditAccess(u))return toast('Modification non autorisée : propres droits, ou profil Direction/Admin réservé à la Direction.');const mods={},caps={},base=ROLES[u.role],reason=$('#accessReason').value.trim();if(!reason)return toast('Motif obligatoire.');for(const m of ALL){if(['team','overview'].includes(m))continue;const value=!!$('#access_mod_'+m)?.checked;if(value!==base.mods.includes(m))mods[m]=value}for(const c of Object.keys(CAPS)){const value=!!$('#access_cap_'+c)?.checked;if(value!==base.caps.includes(c))caps[c]=value}if(!managementUser(u)&&!ALL.some(m=>!['team','overview'].includes(m)&&(mods[m]??base.mods.includes(m))))return toast('Conserver au moins un module pour cet employé.');const all=accessStore(),prev=all[u.id]||{},before=accessSummary(prev),current=effectiveRole(u).caps,pending=me.role==='direction'?[]:SENSITIVE_CAPS.filter(c=>caps[c]===true&&!current.includes(c));for(const c of pending){if(prev.caps&&Object.hasOwn(prev.caps,c))caps[c]=prev.caps[c];else delete caps[c]}all[u.id]={mods,caps,by:me.name,at:new Date().toISOString(),reason};if(!localWrite(USER_ACCESS_KEY,all))return toast('Enregistrement impossible.');audit('Permissions individuelles modifiées',u.name,reason+' · Avant : '+before+' → Après : '+accessSummary(all[u.id]));if(pending.length){refreshAuth();const q={id:'AUT-'+String(authSeq++).padStart(4,'0')+'-'+uidPart().slice(0,8),uid:me.id,name:me.name,role:ROLE().n,label:'Accès sensible',cap:'approve',mod:null,key:'access:'+u.id,detail:u.name+' · '+pending.map(c=>CAPS[c]).join(', ')+' · '+reason,time:hm(),deviceId:DEVICE_ID,deviceName:registry()[DEVICE_ID]?.name||defaultDeviceName,sessionId:currentSession?.id||null,status:'pending',accessPlan:{target:u.id,caps:pending,reason}};AUTH_REQUESTS.unshift(q);saveAuth();audit('Autorisation demandée',q.id,q.label+' · '+q.detail);badge()}close();render();toast('Accès de '+esc(u.name)+' enregistrés.'+(pending.length?' Droits sensibles envoyés à la Direction pour validation : '+esc(pending.map(c=>CAPS[c]).join(', '))+'.':''));return}
@@ -1875,7 +1876,7 @@ liveSetPin:v=>{const u=liveStaff?.find(x=>x.id===v);if(!u||u.id===liveAdmin?.id)
 /* ===================== PONT API · étape 2 : POS (catalogue, clients, fiches, envoi/Hold, KDS) =====================
    Le serveur est la référence : catalogue, clients, fiches ouvertes, tournées (CMD), tickets KDS et totaux.
    Le panier reste sur le poste jusqu'à l'envoi. Les actions pas encore branchées n'enregistrent rien. */
-const LIVE_SERVER_KEYS=['C','A','T','P','CLOSED'];
+const LIVE_SERVER_KEYS=['C','A','T','P','CLOSED','PAYLOG','CASH'];
 const LIVE_PENDING_ACTS=['rvoid','xfer','paycredit','take','proom','newcr','crpay','spay','pmssync'];
 const LIVE_PENDING_FORMS=['fl','frv','fx','fxa','frf','fcp','fcr'];
 let liveBranchId=null,liveUserPerms=[],livePollTimer=null,liveBusy=false;
@@ -1883,7 +1884,7 @@ const liveRid=()=>(globalThis.crypto?.randomUUID?.()||uidPart()+'-'+uidPart()+'-
 const livePending=()=>toast('Cette action n’est pas encore reliée au serveur : rien n’a été enregistré.');
 async function liveBranch(){if(liveBranchId)return liveBranchId;if(!liveStation){try{liveStation=await api('/cormier/stations/current')}catch{}}liveBranchId=liveStation?.station?.branchId||null;if(!liveBranchId){const b=await api('/branches');liveBranchId=b?.[0]?.id||null}if(!liveBranchId)throw new Error('Aucun établissement accessible');return liveBranchId}
 const livePos=async(path,opt)=>api('/cormier/pos'+path+(path.includes('?')?'&':'?')+'branchId='+encodeURIComponent(await liveBranch()),opt);
-function liveClear(){P.splice(0);for(const k of Object.keys(PB))delete PB[k];C.splice(0);for(const k of Object.keys(A))delete A[k];T.splice(0);CLOSED.splice(0);CREDLOG.splice(0);ROOMS.splice(0)}
+function liveClear(){P.splice(0);for(const k of Object.keys(PB))delete PB[k];C.splice(0);for(const k of Object.keys(A))delete A[k];T.splice(0);CLOSED.splice(0);CREDLOG.splice(0);ROOMS.splice(0);PAYLOG.splice(0);Object.assign(CASH,{open:false,by:'',at:'',moves:[]});NOTIF.splice(0)}
 function liveApply(d){RATE=d.rates?.usd||RATE;for(const k of Object.keys(STN))delete STN[k];Object.assign(STN,d.stations||{});
  P.splice(0,P.length,...d.menu);for(const k of Object.keys(PB))delete PB[k];P.forEach(p=>PB[p.id]=p);
  ZONES.splice(0,ZONES.length,...d.zones);
@@ -1893,6 +1894,7 @@ function liveApply(d){RATE=d.rates?.usd||RATE;for(const k of Object.keys(STN))de
  for(const k of Object.keys(A))delete A[k];Object.assign(A,local);
  for(const [id,a] of Object.entries(d.accounts))A[id]={...a,...(carts[id]||{}),cart:carts[id]?.cart||[]};
  T.splice(0,T.length,...d.tickets);
+ if(d.cash){for(const k of Object.keys(CASH))delete CASH[k];Object.assign(CASH,d.cash)}PAYLOG.splice(0,PAYLOG.length,...(d.paylog||[]));
  CLOSED.splice(0,CLOSED.length,...(d.closed||[]).map(f=>({...f,printed:livePrinted[f.id]||0})));
  const nos=Object.values(A).flatMap(a=>a.rounds.map(r=>r.no));ordNo=Math.max(ordNo,...nos,0);
  if(sel&&!A[sel]&&!CB(sel))sel=null}
@@ -1918,7 +1920,7 @@ async function livePosSubmit(f){if(f.id==='fdisc')return liveDiscount();if(f.id=
    l'addition : étape suivante. */
 const LIVE_PAY_METHODS=['Cash HTG','Cash USD','Carte bancaire','MonCash','NatCash','Chèque','Virement'];
 const livePrinted={};
-const liveErr=e=>e.code==='DISCOUNT_APPROVAL'?'Remise au-delà de 20 % : un responsable doit se connecter pour l’appliquer.':e.status===403?'Permission requise : un responsable doit se connecter.':e.code==='HOLD_PENDING'?'Lancez ou annulez les commandes en Hold avant encaissement.':esc(e.message);
+const liveErr=e=>e.code==='CASH_CLOSED'?'Caisse fermée : un responsable doit ouvrir la caisse avant d’encaisser des espèces.':e.code==='CASH_VARIANCE_APPROVAL'?'Écart de caisse : un responsable doit valider la fermeture.':e.code==='CASH_VARIANCE_REASON'?'Indiquez le motif de l’écart.':e.code==='DISCOUNT_APPROVAL'?'Remise au-delà de 20 % : un responsable doit se connecter pour l’appliquer.':e.status===403?'Permission requise : un responsable doit se connecter.':e.code==='HOLD_PENDING'?'Lancez ou annulez les commandes en Hold avant encaissement.':esc(e.message);
 async function livePok(){if(!pay)return;if(pay.part||pay.target)return livePending();if(!pay.lines.length)return toast('Ajoutez au moins un paiement.');
  const bad=pay.lines.find(l=>!LIVE_PAY_METHODS.includes(l.m)||l.acct);if(bad)return toast(esc(bad.m)+' : comptes de crédit, chambre et prépayé arrivent à l’étape suivante. Utilisez un autre mode.');
  const cid=pay.cid;pay.rid=pay.rid||liveRid();
@@ -1932,12 +1934,25 @@ async function liveExempt(){const tca=$('#xt').checked,sc=$('#xs').checked,why=$
  try{await livePos('/customers/'+encodeURIComponent(sel)+'/tax-exempt',{method:'POST',body:{tca,sc,reason:why,ref}});close();await liveLoad();toast('Taxes retirées · justificatif '+esc(ref));render()}catch(e){toast(liveErr(e))}}
 async function liveZone(cid,zone){try{await livePos('/customers/'+encodeURIComponent(cid)+'/zone',{method:'POST',body:{zone}})}catch(e){toast('Zone non enregistrée : '+liveErr(e));liveRefresh()}}
 {const wrap=(name,fn)=>{const orig=ACT[name];if(orig)ACT[name]=(...a)=>LIVE?fn(orig,...a):orig(...a)};
- wrap('pay',()=>{const a=A[sel];if(!a)return;if(hasHold(a))return toast('Lancez ou annulez les commandes en Hold avant encaissement.');pay={cid:sel,lines:[],m:'Cash HTG',tip:0};modal(payHTML(),1)});
+ wrap('pay',()=>{const a=A[sel];if(!a)return;if(me.role==='caissier'&&(!CASH.open||CASH.cashierId!==me.id))return toast(`Caisse 1 ${CASH.open?'assignée à '+esc(CASH.by):'fermée'} · demandez l'assignation au Floor Manager`);if(hasHold(a))return toast('Lancez ou annulez les commandes en Hold avant encaissement.');pay={cid:sel,lines:[],m:'Cash HTG',tip:0};modal(payHTML(),1)});
  wrap('pok',()=>livePok());
  wrap('dremove',async()=>{close();try{await livePos('/customers/'+encodeURIComponent(sel)+'/discount',{method:'DELETE'});await liveLoad();toast('Remise retirée');render()}catch(e){toast(liveErr(e))}});
  wrap('taxex',(o,...a)=>{if(!A[sel]?.ex)return o(...a);close();livePos('/customers/'+encodeURIComponent(sel)+'/tax-exempt',{method:'DELETE'}).then(async()=>{await liveLoad();toast('Taxes rétablies');render()}).catch(e=>toast(liveErr(e)))});
  wrap('closeacc',()=>toast('La fiche se clôture automatiquement quand le solde est réglé.'));
  wrap('printinv',(o,v)=>{const f=CLOSED[+v];o(v);if(f)livePrinted[f.id]=(livePrinted[f.id]||0)+1})}
+
+/* ===================== PONT API · étape 3a : caisse =====================
+   Une session par caisse, fonds et comptage en HTG et USD, tenus par le serveur. Ouverture et
+   assignation : permission cash.manage. Écart à la fermeture : motif et validation d'un responsable. */
+async function liveCashSubmit(f){try{
+ if(f.id==='fas'){await livePos('/cash/open',{method:'POST',body:{cashierId:$('#asu').value,floatHtg:+$('#ash').value||0,floatUsd:+$('#asd').value||0}});close();await liveLoad();toast(`Caisse 1 assignée à <b>${esc(CASH.by)}</b>`);render();return}
+ if(f.id==='fmv'){const kind=$('#mvt').value,currency=$('#mvc').value,amount=+$('#mva').value,reason=$('#mvr').value.trim();if(!amount||!reason)return;await livePos('/cash/move',{method:'POST',body:{kind,currency,amount,reason}});close();await liveLoad();toast(`${kind==='in'?'Entrée':'Sortie'} de ${currency==='USD'?'$'+amount:fmt(amount)} enregistrée`);render();return}
+ if(f.id==='fns'){await livePos('/cash/move',{method:'POST',body:{kind:'nosale',reason:$('#nsr').value}});enqueuePrint('cash','TIROIR-'+Date.now(),'Ouverture tiroir',true);close();toast('Ouverture du tiroir enregistrée');return}
+ if(f.id==='fcl'){const r=$('#kr').value.trim();const z=await livePos('/cash/close',{method:'POST',body:{countedHtg:+$('#kh').value||0,countedUsd:+$('#ku').value||0,reason:r||undefined}});close();await liveLoad();const v=z.z.variance;toast(`Caisse clôturée · <b>Rapport Z</b><br>Écart ${fmt(v.HTG)} · $${v.USD.toFixed(2)}`);render();return}
+}catch(e){toast(liveErr(e))}}
+{const orig=V.cash;V.cash=(...a)=>{let h=orig(...a);if(!LIVE||!me)return h;const x='<button class="btn g" data-a="xrep">Rapport X</button>';
+ const add=!CASH.open?(liveUserPerms.includes('cash.manage')?`<button class="btn" data-a="drawer" data-v="${esc(me.id)}|assign">Assigner et ouvrir la caisse</button>`:''):`<button class="btn g" data-a="drawer" data-v="${esc(me.id)}|move">Entrée / sortie</button><button class="btn g" data-a="drawer" data-v="${esc(me.id)}|nosale">Ouvrir le tiroir</button>${liveUserPerms.includes('cash.manage')?`<button class="btn g" data-a="drawer" data-v="${esc(me.id)}|assign">Réassigner</button>`:''}`;
+ return h.replace(x,x+add)}}
 if(LIVE){liveClear();const l=document.querySelector('.demo-label');if(l)l.textContent='V15.7'}
 restoreDemoState();applyTicketVoidEvents();LIVE?liveBoot():showLogin();
 window.addEventListener('storage',e=>{if(e.key===USER_ACCESS_KEY&&me){close();render();syncApprovalPopup()}});

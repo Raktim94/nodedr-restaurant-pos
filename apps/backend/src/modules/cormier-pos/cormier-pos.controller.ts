@@ -9,6 +9,12 @@ import {
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
+  cashCloseSchema,
+  cashMoveSchema,
+  cashOpenSchema,
+  type CashCloseDto,
+  type CashMoveDto,
+  type CashOpenDto,
   posDiscountSchema,
   posPaymentSchema,
   posRateSchema,
@@ -32,6 +38,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { BranchAccessService } from '../../common/services/branch-access.service';
 import { CormierBillingService } from './cormier-billing.service';
+import { CormierCashService } from './cormier-cash.service';
 import { CormierPosService } from './cormier-pos.service';
 
 // Cormier RMS — POS of the V15.7 interface (étape 2).
@@ -41,6 +48,7 @@ export class CormierPosController {
   constructor(
     private readonly pos: CormierPosService,
     private readonly billing: CormierBillingService,
+    private readonly cash: CormierCashService,
     private readonly branchAccess: BranchAccessService,
   ) {}
 
@@ -183,5 +191,53 @@ export class CormierPosController {
   ) {
     await this.branchAccess.assertAccess(u.restaurantId, branchId);
     return this.billing.setRate(u, branchId, body.usd);
+  }
+
+  // --- Caisse (étape 3a) ---
+
+  @Auth('bills.print')
+  @Get('cash')
+  async cashX(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    const s = await this.cash.open(branchId);
+    return s
+      ? { open: true, id: s.id, x: await this.cash.summary(s.id) }
+      : { open: false };
+  }
+
+  @Auth('cash.manage')
+  @Post('cash/open')
+  async cashOpen(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body(new ZodValidationPipe(cashOpenSchema)) body: CashOpenDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.cash.openOrAssign(u, branchId, body);
+  }
+
+  @Auth('bills.print')
+  @Post('cash/move')
+  async cashMove(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body(new ZodValidationPipe(cashMoveSchema)) body: CashMoveDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.cash.move(u, branchId, body);
+  }
+
+  @Auth('bills.print')
+  @Post('cash/close')
+  async cashClose(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body(new ZodValidationPipe(cashCloseSchema)) body: CashCloseDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.cash.close(u, branchId, body);
   }
 }

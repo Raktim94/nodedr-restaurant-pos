@@ -20,6 +20,7 @@ Schéma : `apps/backend/prisma/schema.prisma` (PostgreSQL 16, Prisma 6, 132 mod�
 | `20261129200000_cormier_stations` | Table `cormier_stations` (établissement, nom, série unique par restaurant, modèle, emplacement, `tokenHash` SHA-256 unique, enregistré par/le, vu le, retiré par/le). Le secret du poste n'existe qu'en cookie HttpOnly (D-007). |
 | `20261129210000_cormier_pos` | Tables `cormier_menu_meta`, `cormier_customer_profiles` (code unique par établissement, type, chambre, pièce, plafond), `cormier_rounds` (numéro CMD unique par établissement, Hold, lignes, clé d'idempotence unique). Aucune colonne ajoutée aux tables NodeDR (D-013). |
 | `20261129230000_cormier_billing` | `cormier_order_billing` (remise, retrait TCA/service, pourboire, n° de facture unique par établissement, clôture), `cormier_payments` (mode, devise, montant d'origine, taux figé, équivalent HTG, clé d'idempotence unique), `cormier_exchange_rates` (historique des taux) (D-015). |
+| `20261130010000_cormier_cash` | `cormier_cash_sessions` (une seule ouverte par caisse : index unique partiel), `cormier_cash_movements`, colonne `cormier_payments.cashSessionId` (D-017). |
 
 Données de développement : `CORMIER_SEED_PASSWORD=… [CORMIER_SEED_PIN=…] pnpm --filter backend prisma:seed:cormier` (catalogue de la maquette, 7 clients fictifs, 10 profils ; refusé si `NODE_ENV=production`).
 

@@ -22,6 +22,7 @@ import {
   ficheTotals,
   round2,
 } from './cormier-pos.totals';
+import { CormierCashService } from './cormier-cash.service';
 import { CustomerLockService } from './customer-lock.service';
 
 const CASH_METHODS = new Set(['Cash HTG', 'Cash USD']);
@@ -53,6 +54,7 @@ export class CormierBillingService {
     private readonly inventory: InventoryService,
     private readonly audit: AuditService,
     private readonly lock: CustomerLockService,
+    private readonly cash: CormierCashService,
   ) {}
 
   async usdRate(branchId: string, db: Tx | PrismaService = this.prisma) {
@@ -362,6 +364,15 @@ export class CormierBillingService {
           if (change > CORMIER_SETTLED_EPSILON && !hasCash)
             throw new BadRequestException('Overpayment without cash');
 
+          // Cash goes into the open register session (étape 3a).
+          const session = await this.cash.open(branchId, tx);
+          if (!session && (hasCash || change > CORMIER_SETTLED_EPSILON))
+            throw new ConflictException({
+              code: 'CASH_CLOSED',
+              message: 'Open the cash register before taking cash',
+            });
+          const cashSessionId = session?.id ?? null;
+
           await this.billing(tx, order.id, branchId);
           if (dto.tip > 0)
             await tx.cormierOrderBilling.update({
@@ -381,6 +392,7 @@ export class CormierBillingService {
                 reference: l.reference || null,
                 clientRequestId: `${dto.clientRequestId}:${i}`,
                 createdById: user.id,
+                cashSessionId,
               })),
               ...(change > CORMIER_SETTLED_EPSILON
                 ? [
@@ -395,6 +407,7 @@ export class CormierBillingService {
                       reference: null,
                       clientRequestId: `${dto.clientRequestId}:change`,
                       createdById: user.id,
+                      cashSessionId,
                     },
                   ]
                 : []),

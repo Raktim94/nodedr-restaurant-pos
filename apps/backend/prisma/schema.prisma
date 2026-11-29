@@ -4079,6 +4079,8 @@ model CormierPayment {
   @@index([orderId])
   @@index([branchId, createdAt])
   @@map("cormier_payments")
+  cashSessionId   String?
+  cashSession     CormierCashSession? @relation(fields: [cashSessionId], references: [id], onDelete: SetNull)
 }
 
 model CormierExchangeRate {
@@ -4091,4 +4093,44 @@ model CormierExchangeRate {
 
   @@index([branchId, currency, effectiveAt])
   @@map("cormier_exchange_rates")
+}
+
+// Cormier RMS — cash register session (caisse), counted in HTG and USD.
+model CormierCashSession {
+  id             String                @id @default(cuid())
+  branchId       String
+  register       String                @default("Caisse 1")
+  cashierId      String
+  openedById     String
+  openedAt       DateTime              @default(now())
+  floatHtg       Decimal               @default(0) @db.Decimal(14, 2)
+  floatUsd       Decimal               @default(0) @db.Decimal(14, 2)
+  closedAt       DateTime?
+  closedById     String?
+  expectedHtg    Decimal?              @db.Decimal(14, 2)
+  expectedUsd    Decimal?              @db.Decimal(14, 2)
+  countedHtg     Decimal?              @db.Decimal(14, 2)
+  countedUsd     Decimal?              @db.Decimal(14, 2)
+  varianceReason String?
+  approvedById   String?
+  movements      CormierCashMovement[]
+  payments       CormierPayment[]
+
+  @@index([branchId, register, closedAt])
+  @@map("cormier_cash_sessions")
+}
+
+model CormierCashMovement {
+  id        String             @id @default(cuid())
+  sessionId String
+  session   CormierCashSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  kind      String // in | out | nosale | reassign
+  currency  String?
+  amount    Decimal?           @db.Decimal(14, 2)
+  reason    String
+  byId      String
+  createdAt DateTime           @default(now())
+
+  @@index([sessionId])
+  @@map("cormier_cash_movements")
 }
