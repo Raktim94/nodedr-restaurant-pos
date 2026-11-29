@@ -22,3 +22,76 @@ export type ServiceZoneUpdateDto = z.infer<typeof serviceZoneUpdateSchema>;
 
 // Zones created by "Créer les zones par défaut" when a branch has none yet.
 export const CORMIER_DEFAULT_SERVICE_ZONES = ["Plage", "Terrasse", "Restaurant", "Bar", "Chambre"] as const;
+
+// Shared stations (tablets, till PCs) enrolled for PIN sign-in (D-007).
+export const stationEnrollSchema = z.object({
+  branchId: z.string().min(1),
+  name: z.string().trim().min(1).max(60),
+  serial: z.string().trim().min(3).max(60).transform((s) => s.toUpperCase()),
+  model: z.string().trim().max(60).optional(),
+  location: z.string().trim().max(60).optional(),
+});
+export type StationEnrollDto = z.infer<typeof stationEnrollSchema>;
+
+export const stationPinLoginSchema = z.object({
+  userId: z.string().min(1),
+  pin: z.string().regex(/^\d{4,8}$/, "4 to 8 digits"),
+});
+export type StationPinLoginDto = z.infer<typeof stationPinLoginSchema>;
+
+export const staffPinSchema = z.object({
+  pin: z.string().regex(/^\d{4,8}$/, "4 to 8 digits"),
+});
+export type StaffPinDto = z.infer<typeof staffPinSchema>;
+
+export const ownPinSchema = staffPinSchema.extend({
+  currentPassword: z.string().min(1),
+});
+export type OwnPinDto = z.infer<typeof ownPinSchema>;
+
+// --- POS V15 (étape 2) ------------------------------------------------------
+
+export const CORMIER_CUSTOMER_TYPES = [
+  "passage",
+  "heberge",
+  "regulier",
+  "entreprise",
+  "credit",
+  "employe",
+  "vip",
+  "jbs",
+  "prepaid",
+] as const;
+
+export const posCustomerCreateSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  phone: z.string().trim().max(30).optional(),
+  type: z.enum(CORMIER_CUSTOMER_TYPES).default("passage"),
+  room: z.string().trim().max(10).optional(),
+  idDocType: z.string().trim().max(30).optional(),
+  idDocNumber: z.string().trim().max(40).optional(),
+  creditLimit: z.number().nonnegative().max(10_000_000).optional(),
+});
+export type PosCustomerCreateDto = z.infer<typeof posCustomerCreateSchema>;
+
+export const posRoundSchema = z.object({
+  clientRequestId: z.string().trim().min(8).max(80),
+  hold: z.boolean().default(false),
+  zone: z.string().trim().max(60).optional(),
+  items: z
+    .array(
+      z.object({
+        pid: z.string().min(1),
+        q: z.number().int().positive().max(500),
+        note: z.string().trim().max(200).optional(),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+export type PosRoundDto = z.infer<typeof posRoundSchema>;
+
+export const posTicketStatusSchema = z.object({
+  status: z.enum(["Accepted", "Preparing", "Ready", "Served"]),
+});
+export type PosTicketStatusDto = z.infer<typeof posTicketStatusSchema>;

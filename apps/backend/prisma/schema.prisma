@@ -117,6 +117,7 @@ model Branch {
   attendance        Attendance[]
   deliveryZones     DeliveryZone[]
   serviceZones      ServiceZone[]
+  cormierStations   CormierStation[]
   shifts            Shift[]
   leaveRequests     LeaveRequest[]
   payrollRuns       PayrollRun[]
@@ -1465,6 +1466,7 @@ model MenuItem {
 
   @@index([branchId, categoryId])
   @@map("menu_items")
+  cormierMeta CormierMenuMeta?
 }
 
 model ModifierGroup {
@@ -1559,6 +1561,7 @@ model Customer {
 
   @@index([branchId, phone])
   @@map("customers")
+  cormierProfile CormierCustomerProfile?
 }
 
 // Saved delivery addresses (a customer can have several). An order copies the
@@ -1825,6 +1828,7 @@ model Order {
   @@index([branchId, deliveryStatus])
   @@index([integrationKeyId])
   @@map("orders")
+  cormierRounds CormierRound[]
 }
 
 model OrderItem {
@@ -2186,6 +2190,30 @@ model ServiceZone {
   @@unique([branchId, name])
   @@index([branchId, isActive])
   @@map("service_zones")
+}
+
+// Cormier: a shared station (tablet, till PC) enrolled by an admin. Staff of its branch
+// sign in on it with their PIN (D-007). Only the SHA-256 of the station secret is stored;
+// the secret itself lives in an HttpOnly cookie on the enrolled browser.
+model CormierStation {
+  id           String    @id @default(cuid())
+  restaurantId String
+  branchId     String
+  branch       Branch    @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  name         String
+  serial       String
+  model        String?
+  location     String?
+  tokenHash    String    @unique
+  enrolledById String
+  enrolledAt   DateTime  @default(now())
+  lastSeenAt   DateTime  @default(now())
+  revokedAt    DateTime?
+  revokedById  String?
+
+  @@unique([restaurantId, serial])
+  @@index([branchId])
+  @@map("cormier_stations")
 }
 
 // Guest "call waiter" / "ask for bill" from the table QR page (Phase 5).
@@ -3943,4 +3971,61 @@ model StockJournalLine {
   @@index([entryId])
   @@index([ingredientId])
   @@map("stock_journal_lines")
+}
+
+// Cormier RMS — POS extensions, kept in their own tables so NodeDR tables stay
+// as upstream (D-013).
+model CormierMenuMeta {
+  menuItemId  String   @id
+  menuItem    MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  family      String // Restaurant | Bar | Plage
+  subcategory String?
+  art         String? // illustration key of the V15 interface
+  weekend     Boolean  @default(false)
+  unit        String? // e.g. "oz" for items sold by weight
+  included    Boolean  @default(false) // included in the room rate (breakfast)
+
+  @@map("cormier_menu_meta")
+}
+
+model CormierCustomerProfile {
+  customerId  String   @id
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  branchId    String
+  code        String
+  type        String // passage | heberge | regulier | entreprise | credit | employe | vip | jbs
+  room        String?
+  idDocType   String?
+  idDocNumber String? // full number, shown masked unless customers.view_pii
+  creditLimit Decimal  @default(0) @db.Decimal(12, 2)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([branchId, code])
+  @@map("cormier_customer_profiles")
+}
+
+// One send from the POS (CMD-xxxx). A held round is kept here until it is
+// launched; then its lines become order items and kitchen tickets.
+model CormierRound {
+  id              String    @id @default(cuid())
+  branchId        String
+  customerId      String
+  orderId         String?
+  order           Order?    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  number          Int
+  hold            Boolean   @default(false)
+  heldItems       Json?
+  orderItemIds    String[]  @default([])
+  serviceZoneId   String?
+  createdById     String
+  clientRequestId String
+  createdAt       DateTime  @default(now())
+  sentAt          DateTime?
+
+  @@unique([branchId, number])
+  @@unique([branchId, clientRequestId])
+  @@index([branchId, customerId])
+  @@index([orderId])
+  @@map("cormier_rounds")
 }

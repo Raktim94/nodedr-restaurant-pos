@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Cormier: regression tests copied from the V15.7 prototype (plain CommonJS, kept verbatim).
+    "rms-tests/**",
   ]),
 ]);
 

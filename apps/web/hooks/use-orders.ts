@@ -135,6 +135,14 @@ export interface OpenOrder {
   totalAmount: string;
   status: string;
   customer: Customer | null;
+  // Cormier: customer-centric POS (the list endpoint includes these relations).
+  customerId?: string | null;
+  createdAt?: string;
+  guestName?: string | null;
+  serviceZoneId?: string | null;
+  serviceZone?: { id: string; name: string } | null;
+  table?: { id: string; number: string; name: string | null } | null;
+  items?: { id: string; quantity: number }[];
 }
 
 export type OrderChannel = "STAFF" | "ONLINE";
@@ -169,6 +177,9 @@ export interface OrderDetail {
   billedAt: string | null;
   table: { id: string; name: string | null; number: string } | null;
   customer: Customer | null;
+  // Cormier: where the guest is served.
+  serviceZoneId?: string | null;
+  serviceZone?: { id: string; name: string } | null;
   items: {
     id: string;
     menuItemId: string;
@@ -301,6 +312,17 @@ export function useOpenOrdersForTable(branchId: string | null, tableId: string |
     queryFn: () => api.get<OpenOrder[]>(`/orders?branchId=${branchId}&tableId=${tableId}`),
     enabled: !!branchId && !!tableId,
     // A table's bills change from other terminals; never trust a cached list.
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
+}
+
+// Cormier: a guest's open bills (the customer is the account, not the table).
+export function useOpenOrdersForCustomer(branchId: string | null, customerId: string | null) {
+  return useQuery({
+    queryKey: ["orders", "open", branchId, "customer", customerId],
+    queryFn: () => api.get<OpenOrder[]>(`/orders?branchId=${branchId}&customerId=${customerId}`),
+    enabled: !!branchId && !!customerId,
     staleTime: 0,
     refetchOnMount: "always",
   });

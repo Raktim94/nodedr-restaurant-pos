@@ -86,6 +86,18 @@
 - Code Cormier isolé (`modules/service-zones`, `packages/types/src/cormier.ts`) pour faciliter les fusions upstream.
 - Statut : PROPOSÉE.
 
+## D-012 — Caisse centrée sur la fiche + bouton Remise
+- Date : 29/11/2026 · Décideur : Ricardo Emmanuel Michel (validé sur la maquette V15.7).
+- Profil Caissier : arrivée sur les **fiches ouvertes** ; une fiche affiche ses lignes, sa zone et les options (ajout d'articles, remise, encaissement) ; le menu seulement sur demande. Les autres profils gardent le POS avec le menu.
+- Remise directement visible dans la fiche. Dans NodeDR, la remise du panneau d'encaissement est réservée à `discounts.apply` (pas encore de validation par un responsable : à traiter avec D-009).
+- Statut : VALIDÉE.
+
+## D-013 — POS V15.7 : extensions Cormier dans des tables séparées
+- Date : 29/11/2026 · Proposée par Claude, à valider par Ricardo.
+- Les données propres à Cormier restent hors des tables NodeDR pour garder les fusions upstream simples : `cormier_menu_meta` (famille Restaurant/Bar/Plage, sous-catégorie, illustration, week-end, unité, inclus), `cormier_customer_profiles` (code, type, chambre, pièce d'identité, plafond), `cormier_rounds` (tournées CMD, Hold, clé d'idempotence).
+- Une fiche ouverte = une commande NodeDR `OPEN` liée au client, sans table ; une tournée = un envoi, ses tickets cuisine/bar sont les KOT NodeDR. Les lignes et tickets passent par `OrdersService` (disponibilité, temps réel).
+- Totaux de fiche calculés par le serveur : service 5 % sur le net, TCA 10 % sur net + service (règle de la maquette). Prix catalogue HT, taxe NodeDR à 0 %. Taux USD provisoire `CORMIER_USD_RATE` (132 par défaut) jusqu'au module multidevise (F-020, D-003).
+- Envois simultanés sur une même fiche sérialisés par client sur le serveur local (TEST 02) ; numéros CMD uniques par établissement.
 ## D-014 — Dépôt rangé pour Cormier
 - Date : 29/11/2026 · Proposée par Claude, à valider par Ricardo (PR `chore/cleanup-nodedr`).
 - Supprimés (inutiles pour Cormier, restent disponibles dans `master` et chez NodeDR) : installateurs CasaOS, Windows MSIX et Debian, `prompts/`, `llms.txt`, `CITATION.cff`, bouton Sponsor, workflows de publication NodeDR (images Docker, Android, MSIX, .deb, test d'installation) et fusion automatique Dependabot (Ricardo fusionne lui-même).

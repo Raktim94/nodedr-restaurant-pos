@@ -4,9 +4,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le changelog 
 
 ## [Non publié]
 ### Ajouté
+- 29/11/2026 — **Interface V15.7, étape 2 (2a–2c) : POS sur données réelles** : catalogue, zones, clients, fiches ouvertes, tournées CMD (Envoyer, Hold, Lancer), tickets KDS et totaux (service 5 %, TCA 10 %) servis par l'API `cormier/pos` ; nouveau client enregistré au serveur ; jeu de données de développement `prisma:seed:cormier`. Tests : e2e `cormier-pos` 6/6, pont `test-live2`.
+- 29/11/2026 — **Interface V15.7, étape 1 : connexion réelle** : postes enregistrés (`cormier_stations`, secret en cookie HttpOnly, seul le SHA-256 en base), profils du poste, PIN vérifié par le serveur, verrouillage ; administration du poste (enregistrement, codes PIN du personnel). Premier poste : ouvrir l'application, connexion administrateur, « Enregistrer ce poste », puis « Codes PIN du personnel ». Tests : e2e `cormier-stations` 7/7, maquette (`pnpm --filter web test:rms`).
 - 29/11/2026 — **F-011 Zones de service** : modèle `ServiceZone` (par branche, ordre, actif/inactif), migration `20261129180000_cormier_service_zones`, API `/api/v1/service-zones` (liste, création, zones par défaut Plage/Terrasse/Restaurant/Bar/Chambre, modification, suppression ou désactivation si déjà utilisée), audit avant/après.
 - 29/11/2026 — **F-010 Commande sans table (backend)** : `serviceZoneId` sur la commande (création et modification), changement de zone sans toucher aux lignes ni aux paiements, audit `order.zone_changed` (zone d'origine et de destination). Test e2e `cormier-service-zones` (TEST 01, TEST 03).
 - Décisions D-006 à D-011 reportées depuis le projet.
+- 29/11/2026 — **F-010/F-011 écran POS** : sur place, le POS demande **client + zone** (la table devient facultative, « Choisir une table » reste possible) ; ajout à l'addition ouverte du client ; changement de zone sur l'addition en cours ; paramètres → **Zones de service** (ajout, renommage, ordre, activation, suppression/désactivation, zones par défaut).
+- 29/11/2026 — **Caisse centrée sur la fiche (D-012)** : page `/pos/fiches` (fiches ouvertes, recherche, détail des lignes, zone, « Ajouter des articles », remise et encaissement via le panneau existant) ; le profil Caissier y arrive directement, le menu s'ouvre sur demande (`/pos?menu=1`, `/pos?orderId=`). API : `GET /orders?customerId=`.
 - 28/11/2026 — `CLAUDE.md` et documentation `docs/cormier/` (exigences, gap analysis, roadmap, intégrations, plan de test, déploiement, état, base de données, API, décisions, guide, sécurité).
 - Décisions D-001 à D-005.
 - Branches `main` et `develop` créées depuis NodeDR `77ed261`.

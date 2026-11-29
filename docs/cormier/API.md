@@ -19,6 +19,27 @@
 
 Les commandes renvoient `serviceZone` (`id`, `name`, …) dans la liste des commandes ouvertes, le détail, le reçu et l'historique.
 
+### Postes et PIN (D-007)
+| Méthode | Route | Accès | Rôle |
+|---|---|---|---|
+| GET | `/api/v1/cormier/stations/current` | Cookie du poste | Poste + personnel de l'établissement ayant un PIN ; 401 `STATION_NOT_ENROLLED`, 403 `STATION_REVOKED` |
+| POST | `/api/v1/cormier/stations/pin-login` | Cookie du poste, 5/min | `{userId, pin}` → session ; audit `station.pin_login` / `station.pin_failed` |
+| POST | `/api/v1/cormier/stations/enroll` | `users.manage` | `{branchId, name, serial, model?, location?}` → cookie `cormier_station` (HttpOnly) ; réenregistrement par série |
+| GET | `/api/v1/cormier/stations` | `users.manage` | Liste des postes |
+| POST | `/api/v1/cormier/stations/:id/revoke` | `users.manage` | Retire un poste |
+| GET | `/api/v1/cormier/staff` | `users.manage` | Personnel avec `hasPin` (jamais l'empreinte) |
+| POST/DELETE | `/api/v1/cormier/staff/:userId/pin` | `users.manage` | Définir/retirer le PIN d'un collègue (pas le sien) |
+| POST | `/api/v1/cormier/me/pin` | Session, 5/min | `{currentPassword, pin}` |
+
+### POS V15.7 (étape 2, D-013) — `?branchId=` obligatoire
+| Méthode | Route | Accès | Rôle |
+|---|---|---|---|
+| GET | `/api/v1/cormier/pos/bootstrap` | Session | Catalogue, zones, clients (pièce masquée sans `customers.manage`), fiches ouvertes avec tournées et totaux serveur, tickets KDS, taux |
+| POST | `/api/v1/cormier/pos/customers` | `orders.create` | Nouveau client + profil Cormier (code attribué) ; audit sans numéro de pièce |
+| POST | `/api/v1/cormier/pos/customers/:id/rounds` | `orders.create` | Tournée `{clientRequestId, hold, zone?, items[{pid,q,note?}]}` ; même clé = pas de doublon ; sans Hold → lignes + tickets |
+| POST | `/api/v1/cormier/pos/rounds/:id/launch` | `orders.create` | Lance un Hold (idempotent) |
+| POST | `/api/v1/cormier/pos/tickets/:id/status` | `kds.manage` | `{status: Accepted|Preparing|Ready|Served}` via la machine d'états NodeDR |
+
 ## Endpoints Cormier prévus
 | Méthode | Route | Rôle |
 |---|---|---|

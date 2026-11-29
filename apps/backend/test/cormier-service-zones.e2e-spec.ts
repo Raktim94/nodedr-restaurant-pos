@@ -196,6 +196,13 @@ run('Cormier: service zones + dine-in without table (e2e)', () => {
       );
     });
 
+    it("lists a guest's open bills by customer", async () => {
+      const mine = (
+        await w().get(`/orders${q}&customerId=${customerId}`).expect(200)
+      ).body as { id: string; customerId: string }[];
+      expect(mine.map((x) => x.id)).toEqual([orderId]);
+    });
+
     it('refuses an unknown or inactive zone', async () => {
       await w()
         .post(`/orders${q}`, {

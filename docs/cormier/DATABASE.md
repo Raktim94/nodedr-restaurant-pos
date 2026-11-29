@@ -17,6 +17,10 @@ Schéma : `apps/backend/prisma/schema.prisma` (PostgreSQL 16, Prisma 6, 132 mod�
 | Migration | Contenu |
 |---|---|
 | `20261129180000_cormier_service_zones` | Table `service_zones` (`branchId`, `name` unique par branche, `sortOrder`, `isActive`) ; colonne `orders.serviceZoneId` (FK `NO ACTION`, index). Une zone utilisée n'est jamais supprimée, seulement désactivée. L'historique des changements de zone est dans `audit_logs` (`order.zone_changed`) plutôt que dans une table `OrderZoneChange` dédiée (D-011). |
+| `20261129200000_cormier_stations` | Table `cormier_stations` (établissement, nom, série unique par restaurant, modèle, emplacement, `tokenHash` SHA-256 unique, enregistré par/le, vu le, retiré par/le). Le secret du poste n'existe qu'en cookie HttpOnly (D-007). |
+| `20261129210000_cormier_pos` | Tables `cormier_menu_meta`, `cormier_customer_profiles` (code unique par établissement, type, chambre, pièce, plafond), `cormier_rounds` (numéro CMD unique par établissement, Hold, lignes, clé d'idempotence unique). Aucune colonne ajoutée aux tables NodeDR (D-013). |
+
+Données de développement : `CORMIER_SEED_PASSWORD=… [CORMIER_SEED_PIN=…] pnpm --filter backend prisma:seed:cormier` (catalogue de la maquette, 7 clients fictifs, 10 profils ; refusé si `NODE_ENV=production`).
 
 ## Extensions Cormier prévues (à valider avant migration)
 Conventions : migrations nommées `*_cormier_<sujet>`, ajouts plutôt que modifications de colonnes existantes, montants `Decimal(14,2)`, taux `Decimal(18,8)`.
