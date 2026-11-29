@@ -12,7 +12,8 @@ Instructions permanentes pour Claude Code sur ce dépôt.
 - Exigences : `docs/cormier/CORMIER_REQUIREMENTS.md`
 - État : `docs/cormier/PROJECT_STATUS.md`
 - Décisions : `docs/cormier/DECISIONS.md` (lire avant toute modification fonctionnelle)
-- La documentation NodeDR d'origine (`README.md`, `ARCHITECTURE.md`, `AGENTS.md`, `docs/*.md`) n'est jamais écrasée.
+- La documentation NodeDR d'origine est rangée dans `docs/nodedr/` (plus `docs/*.md` d'origine) : déplacée, jamais supprimée ni réécrite. `LICENSE`, `COPYRIGHT`, `NOTICE`, `MAINTAINERS.md`, `CONTRIBUTING.md`, `TRADEMARK_POLICY.md` restent à la racine (D-014).
+- Ricardo fusionne lui-même les PR : pousser les branches et ouvrir/mettre à jour les PR, ne jamais fusionner.
 
 ## Stack (à conserver)
 Next.js (`apps/web`) · NestJS (`apps/backend`) · TypeScript · Prisma · PostgreSQL 16 · Socket.IO · Docker · pnpm + turbo · Capacitor (`mobile/`).

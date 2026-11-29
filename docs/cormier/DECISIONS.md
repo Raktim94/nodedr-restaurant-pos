@@ -86,6 +86,14 @@
 - Code Cormier isolé (`modules/service-zones`, `packages/types/src/cormier.ts`) pour faciliter les fusions upstream.
 - Statut : PROPOSÉE.
 
+## D-014 — Dépôt rangé pour Cormier
+- Date : 29/11/2026 · Proposée par Claude, à valider par Ricardo (PR `chore/cleanup-nodedr`).
+- Supprimés (inutiles pour Cormier, restent disponibles dans `master` et chez NodeDR) : installateurs CasaOS, Windows MSIX et Debian, `prompts/`, `llms.txt`, `CITATION.cff`, bouton Sponsor, workflows de publication NodeDR (images Docker, Android, MSIX, .deb, test d'installation) et fusion automatique Dependabot (Ricardo fusionne lui-même).
+- Déplacés dans `docs/nodedr/` : README et documents NodeDR de la racine. Restent à la racine les fichiers légaux et ceux qu'ils citent (`LICENSE`, `COPYRIGHT`, `NOTICE`, `MAINTAINERS.md`, `CONTRIBUTING.md`, `TRADEMARK_POLICY.md`).
+- Gardés : `updater/` et `install.sh` (référencés par le code et `docker-compose.yml`), `mobile/` (future application Cormier), workflow `ci.yml`.
+- Fusion upstream : un fichier supprimé ici que NodeDR modifie donne un conflit « modifié/supprimé » → garder la suppression ; les fichiers déplacés suivent les changements (détection des renommages de Git).
+- Statut : PROPOSÉE.
+
 ## Décisions en attente
 - Intégrations : version ASI PMS + documentation API ; QuickBooks Online ou Desktop.
 - PIN sur place en complément du centre d'approbations (D-009).
