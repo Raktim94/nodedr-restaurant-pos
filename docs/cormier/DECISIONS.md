@@ -106,6 +106,16 @@
 - Fusion upstream : un fichier supprimé ici que NodeDR modifie donne un conflit « modifié/supprimé » → garder la suppression ; les fichiers déplacés suivent les changements (détection des renommages de Git).
 - Statut : PROPOSÉE.
 
+## D-015 — Encaissement Cormier : registre propre, clôture unique vers NodeDR
+- Date : 29/11/2026 · Proposée par Claude, à valider par Ricardo.
+- Les paiements d'une fiche sont enregistrés dans `cormier_payments`, chacun dans sa devise avec le taux du moment (D-003) et son équivalent HTG. Paiements partiels possibles, même avant la fin du service ; on peut encore ajouter des articles après un acompte.
+- Facture d'une fiche (`cormier_order_billing`) : remise (`discounts.apply` ; au-delà de 20 % : `discounts.unlimited`), retrait TCA et/ou service (`tax.exempt`, motif + justificatif, D-004), pourboire. Totaux calculés par le serveur uniquement.
+- Quand le solde atteint 0 (à 0,50 HTG près), dans la même transaction que le dernier paiement : numéro de facture `F-RMS-####` séquentiel par établissement, commande NodeDR passée à `PAID` avec ses paiements en HTG (un par mode, rendu déduit), déduction du stock NodeDR une seule fois. Même clé de requête = aucun doublon.
+- Modes reliés : Cash HTG, Cash USD, carte, MonCash, NatCash, chèque, virement. Carte, mobile et virement ne peuvent pas dépasser le solde ; le rendu se fait en HTG sur espèces.
+- Taux USD : `cormier_exchange_rates`, modifiable avec `settings.manage`, historisé et audité ; `CORMIER_USD_RATE` seulement s'il n'y a encore aucun taux.
+- Nouvelle permission `tax.exempt` (Propriétaire, Administrateur, Responsable de salle par défaut).
+- Statut : PROPOSÉE.
+
 ## Décisions en attente
 - Intégrations : version ASI PMS + documentation API ; QuickBooks Online ou Desktop.
 - PIN sur place en complément du centre d'approbations (D-009).

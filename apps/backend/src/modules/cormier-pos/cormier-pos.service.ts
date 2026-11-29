@@ -13,6 +13,8 @@ import type {
 import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { OrdersService } from '../orders/orders.service';
+import { CormierBillingService } from './cormier-billing.service';
+import { CustomerLockService } from './customer-lock.service';
 import { ficheTotals } from './cormier-pos.totals';
 
 // Station names of the Cormier seed → keys used by the V15.7 interface.
@@ -37,6 +39,20 @@ const KOT_TO_UI: Record<string, string> = {
 };
 
 type HeldLine = { pid: string; q: number; note?: string };
+
+const payView = (p: {
+  method: string;
+  currency: string;
+  amount: Prisma.Decimal;
+  amountHtg: Prisma.Decimal;
+  reference: string | null;
+}) => ({
+  m: p.method,
+  cur: p.currency,
+  amt: Number(p.amount),
+  htg: Number(p.amountHtg),
+  ...(p.reference ? { ref: p.reference } : {}),
+});
 
 const hm = (d: Date) =>
   d.toLocaleTimeString('fr-FR', {
@@ -63,56 +79,51 @@ const dayHm = (d: Date) => {
 // OrdersService so its checks (availability, stock, realtime) still apply.
 @Injectable()
 export class CormierPosService {
-  private readonly locks = new Map<string, Promise<unknown>>();
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly orders: OrdersService,
     private readonly audit: AuditService,
+    private readonly lock: CustomerLockService,
+    private readonly billing: CormierBillingService,
   ) {}
 
-  // One send at a time per customer on this server: two waiters adding to the
-  // same fiche never open two orders (TEST 02).
-  private async serial<T>(key: string, fn: () => Promise<T>): Promise<T> {
-    const prev = this.locks.get(key) ?? Promise.resolve();
-    const run = prev.catch(() => undefined).then(fn);
-    this.locks.set(key, run);
-    try {
-      return await run;
-    } finally {
-      if (this.locks.get(key) === run) this.locks.delete(key);
-    }
-  }
-
   async bootstrap(user: SessionUser, branchId: string) {
-    const [items, zones, customers, orders, held] = await Promise.all([
-      this.prisma.menuItem.findMany({
-        where: { branchId, isActive: true },
-        include: { category: true, station: true, cormierMeta: true },
-        orderBy: [{ category: { sortOrder: 'asc' } }, { sortOrder: 'asc' }],
-      }),
-      this.prisma.serviceZone.findMany({
-        where: { branchId, isActive: true },
-        orderBy: { sortOrder: 'asc' },
-      }),
-      this.prisma.customer.findMany({
-        where: { branchId, cormierProfile: { isNot: null } },
-        include: { cormierProfile: true },
-        orderBy: { createdAt: 'asc' },
-        take: 2000,
-      }),
-      this.openOrders(branchId),
-      this.prisma.cormierRound.findMany({
-        where: { branchId, hold: true, orderId: null },
-        orderBy: { number: 'asc' },
-      }),
-    ]);
+    const [items, zones, customers, orders, held, usd, closed] =
+      await Promise.all([
+        this.prisma.menuItem.findMany({
+          where: { branchId, isActive: true },
+          include: { category: true, station: true, cormierMeta: true },
+          orderBy: [{ category: { sortOrder: 'asc' } }, { sortOrder: 'asc' }],
+        }),
+        this.prisma.serviceZone.findMany({
+          where: { branchId, isActive: true },
+          orderBy: { sortOrder: 'asc' },
+        }),
+        this.prisma.customer.findMany({
+          where: { branchId, cormierProfile: { isNot: null } },
+          include: { cormierProfile: true },
+          orderBy: { createdAt: 'asc' },
+          take: 2000,
+        }),
+        this.openOrders(branchId),
+        this.prisma.cormierRound.findMany({
+          where: { branchId, hold: true, orderId: null },
+          orderBy: { number: 'asc' },
+        }),
+        this.billing.usdRate(branchId),
+        this.closedToday(branchId),
+      ]);
 
     const userIds = new Set<string>();
     orders.forEach((o) =>
       o.cormierRounds.forEach((r) => userIds.add(r.createdById)),
     );
     held.forEach((r) => userIds.add(r.createdById));
+    orders.forEach((o) => {
+      if (o.cormierBilling?.discById) userIds.add(o.cormierBilling.discById);
+      if (o.cormierBilling?.exemptById)
+        userIds.add(o.cormierBilling.exemptById);
+    });
     const prices = new Map(items.map((m) => [m.id, Number(m.price)]));
     const names = new Map(
       (
@@ -157,9 +168,8 @@ export class CormierPosService {
           .filter((r) => r.customerId === cid)
           .map((r) => this.heldRound(r, names, prices)),
       ].sort((a, b) => a.no - b.no);
-      const tt = ficheTotals(
-        rounds.map((r) => ({ hold: r.hold, items: r.items })),
-      );
+      const tt = this.billing.totalsOf(o);
+      const b = o.cormierBilling;
       accounts[cid] = {
         orderId: o.id,
         opened: dayHm(o.createdAt),
@@ -167,10 +177,26 @@ export class CormierPosService {
         otype: 'dine',
         rounds,
         cart: [],
-        pays: [],
-        disc: null,
-        ex: null,
-        tip: 0,
+        pays: o.cormierPayments.map(payView),
+        disc: b?.discType
+          ? {
+              type: b.discType,
+              v: Number(b.discValue),
+              why: b.discReason ?? '',
+              by: names.get(b.discById ?? '') ?? '',
+            }
+          : null,
+        ex:
+          b && (b.exemptTca || b.exemptSc)
+            ? {
+                tca: b.exemptTca,
+                sc: b.exemptSc,
+                why: b.exemptReason ?? '',
+                ref: b.exemptRef ?? '',
+                by: names.get(b.exemptById ?? '') ?? '',
+              }
+            : null,
+        tip: b ? Number(b.tipHtg) : 0,
         tt,
       };
       tickets.push(
@@ -201,7 +227,7 @@ export class CormierPosService {
     return {
       serverTime: new Date().toISOString(),
       rates: {
-        usd: Number(process.env.CORMIER_USD_RATE ?? 132),
+        usd,
         service: 0.05,
         tca: 0.1,
       },
@@ -235,7 +261,62 @@ export class CormierPosService {
       }),
       accounts,
       tickets,
+      closed,
     };
+  }
+
+  // Invoices of the last 24 h, in the shape of the interface's invoice list.
+  private async closedToday(branchId: string) {
+    const rows = await this.prisma.cormierOrderBilling.findMany({
+      where: {
+        branchId,
+        closedAt: { gte: new Date(Date.now() - 24 * 3600 * 1000) },
+      },
+      orderBy: { closedAt: 'desc' },
+      take: 200,
+      include: {
+        order: {
+          include: {
+            items: true,
+            cormierPayments: { orderBy: { createdAt: 'asc' } },
+            customer: { include: { cormierProfile: true } },
+            serviceZone: true,
+            createdBy: { select: { name: true } },
+          },
+        },
+      },
+    });
+    return rows.map((b) => {
+      const o = b.order;
+      const tt = this.billing.totalsOf({ ...o, cormierBilling: b });
+      return {
+        id: b.invoiceNo,
+        cid: o.customerId,
+        name: o.customer?.name ?? o.guestName ?? '',
+        room: o.customer?.cormierProfile?.room ?? '',
+        t: hm(b.closedAt!),
+        srv: o.createdBy?.name ?? '',
+        zone: o.serviceZone?.name ?? '',
+        tot: tt.tot,
+        tt: { s: tt.s, disc: tt.disc, sc: tt.sc, tx: tt.tx, tot: tt.tot },
+        ex:
+          b.exemptTca || b.exemptSc
+            ? {
+                tca: b.exemptTca,
+                sc: b.exemptSc,
+                why: b.exemptReason ?? '',
+                ref: b.exemptRef ?? '',
+              }
+            : null,
+        tip: tt.tip,
+        printed: 0,
+        pays: o.cormierPayments.map(payView),
+        lines: o.items
+          .filter((i) => i.status !== 'CANCELLED')
+          .map((i) => [i.menuItemId, i.quantity, Number(i.unitPriceSnapshot)]),
+        ref: null,
+      };
+    });
   }
 
   private openOrders(branchId: string) {
@@ -245,6 +326,8 @@ export class CormierPosService {
         items: true,
         kots: { include: { items: true, station: true } },
         cormierRounds: { orderBy: { number: 'asc' } },
+        cormierBilling: true,
+        cormierPayments: { orderBy: { createdAt: 'asc' } },
       },
       orderBy: { createdAt: 'asc' },
     });
@@ -427,7 +510,7 @@ export class CormierPosService {
     });
     if (!customer) throw new NotFoundException('Customer not found');
 
-    return this.serial(`c:${customerId}`, async () => {
+    return this.lock.run(customerId, async () => {
       const dup = await this.prisma.cormierRound.findUnique({
         where: {
           branchId_clientRequestId: {
@@ -483,7 +566,7 @@ export class CormierPosService {
       where: { id: roundId, branchId },
     });
     if (!round) throw new NotFoundException('Round not found');
-    return this.serial(`c:${round.customerId}`, async () => {
+    return this.lock.run(round.customerId, async () => {
       const fresh = await this.prisma.cormierRound.findUnique({
         where: { id: roundId },
       });

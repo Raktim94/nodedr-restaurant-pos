@@ -6,7 +6,7 @@ Mis à jour : 29/11/2026 · Référence upstream : `77ed261` (NodeDR v1.47.0-3)
 - Phase 0 (analyse) : terminée ; tests backend et e2e exécutés le 29/11/2026.
 - Phase 1 : environnement de développement opérationnel dans le cloud Claude (PostgreSQL 16 local, client Prisma généré sans moteur Rust — contournement limité au bac à sable, rien de modifié dans le dépôt). Docker reste à valider sur un poste local.
 - Phase 2 : `feature/customer-pos` démarrée (zones de service, commande sans table côté backend).
-- Interface : maquette V15.7 servie telle quelle (`feature/ui-v15`, PR #3) ; étape 1 (connexion réelle par poste + PIN) faite ; étape 2 : catalogue, clients, fiches, envoi/Hold/Lancer et KDS sur données réelles faits, encaissement et facture (2d) à faire. Les écrans au style NodeDR de la PR #1 seront remplacés.
+- Interface : maquette V15.7 servie telle quelle (`feature/ui-v15`, PR #3) ; étape 1 (connexion réelle par poste + PIN) faite ; étape 2 faite (catalogue, clients, fiches, envoi/Hold/Lancer, KDS, encaissement HTG/USD, remise, exonération, facture) ; étape 3 à faire (void, transfert, partage, crédits, caisse). Les écrans au style NodeDR de la PR #1 seront remplacés.
 
 ## Tests
 | Suite | Date | Environnement | Résultat |
@@ -18,6 +18,8 @@ Mis à jour : 29/11/2026 · Référence upstream : `77ed261` (NodeDR v1.47.0-3)
 | Backend e2e non-régression (`orders-lifecycle`, `order-flow`, `tables-bulk`, `permissions`, `cross-tenant`) | 29/11/2026 | Cloud Claude | **69/69** |
 | Backend e2e `sync-offline` | 29/11/2026 | Cloud Claude | 0/12 — échec identique sur `develop` sans modification Cormier (bac à sable) ; à exécuter sur poste local |
 | Backend e2e `cormier-stations` | 29/11/2026 | Cloud Claude, PostgreSQL 16 | **7/7** |
+| Backend e2e `cormier-billing` | 29/11/2026 | Cloud Claude, PostgreSQL 16 | **9/9** (TEST 05, 06, 07 ; D-004 ; doublons ; Hold) |
+| Parcours encaissement (Chrome) | 29/11/2026 | Cloud Claude | Caissier : remise 10 %, 20 $ + HTG, rendu 100 HTG, facture F-RMS-2001 ; commande NodeDR payée |
 | Backend e2e `cormier-pos` | 29/11/2026 | Cloud Claude, PostgreSQL 16 | **6/6** (sans doublon, TEST 02 concurrence, Hold, KDS, pièce masquée) |
 | Backend e2e non-régression (`orders-lifecycle`, `order-flow`, `permissions`, zones) | 29/11/2026 | Cloud Claude | **52/52** + zones 11/11 |
 | Parcours POS (Chrome, données Cormier de dev) | 29/11/2026 | Cloud Claude | Serveur : client → envoi cuisine/bar → Hold → Lancer ; chef : ticket accepté ; nouveau client ; rechargement |
@@ -37,6 +39,7 @@ Mis à jour : 29/11/2026 · Référence upstream : `77ed261` (NodeDR v1.47.0-3)
 | F-014 | Customer POS | Caisse : fiches ouvertes d'abord (D-012) | Haute | IN TESTING | F-010 | 29/11/2026 | — | Redirection caissier et fiche vérifiées dans Chrome | Essai de Ricardo |
 | F-015 | UI V15.7 | Connexion réelle : poste enregistré + PIN (D-007) | Haute | IN TESTING | — | 29/11/2026 | T22 | e2e 7/7 ; parcours Chrome | Essai de Ricardo, puis étape 2 |
 | F-016 | UI V15.7 | POS sur données réelles : catalogue, clients, fiches, tournées, KDS (D-013) | Haute | IN TESTING | F-015 | 29/11/2026 | T01, T02, T11 | e2e 6/6 ; parcours Chrome | Étape 2d : encaissement, remise, facture |
+| F-020a | Billing | Encaissement HTG/USD, partiel, mixte, remise, exonération, facture (D-003, D-004, D-015) | Haute | IN TESTING | F-016 | 29/11/2026 | T05, T06, T07 | e2e 9/9 ; parcours Chrome | Essai Ricardo ; étape 3 (crédits, caisse, split) |
 | F-012 | Customer POS | Types clients, chambre, pièce d'identité masquée | Haute | NOT STARTED | F-010 | — | T01 | — | — |
 | F-013 | Customer POS | Comptes multi-jours / multi-serveurs | Haute | NOT STARTED | F-010 | — | T02, T04 | — | — |
 | F-020 | Billing | Multidevise HTG/USD (D-003) | Haute | NOT STARTED | Phase 2 | — | T06, T21 | — | — |
