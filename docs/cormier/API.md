@@ -54,6 +54,8 @@ Les commandes renvoient `serviceZone` (`id`, `name`, …) dans la liste des comm
 | POST | `/api/v1/cormier/pos/void` | `orders.create` (+ approbation) | `{target: {lineId, qty} | {roundId} | {ticketId}, reason, comment?, approval?: {approverId, pin} | {requestId}}` |
 | POST | `/api/v1/cormier/pos/rounds/:id/drop` | `orders.create` | Retire une commande en Hold (jamais partie en cuisine) |
 | POST | `/api/v1/cormier/pos/transfer` | `orders.create` (+ approbation si paiement) | `{from, to, lines?, approval?}` : fiche entière ou lignes |
+| POST | `/api/v1/cormier/pos/comp` | `orders.create` (+ approbation `orders.cancel`) | `{target: {lineId, qty}, reason, approval?}` : courtoisie sur une ligne |
+| POST | `/api/v1/cormier/pos/refunds` | `bills.print` (+ approbation `refunds.process`) | `{clientRequestId, invoiceNo, amount, method: Cash HTG|Carte bancaire|MonCash|Avoir client, reason, approval?}` → avoir `AV-####` |
 | POST / GET | `/api/v1/cormier/pos/approvals` | `orders.create` / session | Demande d'autorisation à distance ; liste (responsable : toutes, sinon les siennes) |
 | POST | `/api/v1/cormier/pos/approvals/:id/decide` | `orders.cancel` | `{decision: approved|rejected}` ; valable 15 min, une fois |
 | POST | `/api/v1/cormier/pos/cash/close` | `bills.print` + caissier assigné ou `cash.manage` | `{countedHtg, countedUsd, reason?}` → rapport Z ; écart : motif + `cash.manage` |

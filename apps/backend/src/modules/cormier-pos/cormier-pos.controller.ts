@@ -11,7 +11,11 @@ import { ApiTags } from '@nestjs/swagger';
 import {
   approvalDecisionSchema,
   approvalRequestSchema,
+  posCompSchema,
+  posRefundSchema,
   posTransferSchema,
+  type PosCompDto,
+  type PosRefundDto,
   posVoidSchema,
   type PosTransferDto,
   type ApprovalDecisionDto,
@@ -342,7 +346,7 @@ export class CormierPosController {
     return this.voids.list(u, branchId);
   }
 
-  @Auth('orders.cancel')
+  @Auth()
   @Post('approvals/:id/decide')
   async decide(
     @CurrentUser() u: SessionUser,
@@ -364,5 +368,27 @@ export class CormierPosController {
   ) {
     await this.branchAccess.assertAccess(u.restaurantId, branchId);
     return this.voids.transfer(u, branchId, body);
+  }
+
+  @Auth('orders.create')
+  @Post('comp')
+  async comp(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body(new ZodValidationPipe(posCompSchema)) body: PosCompDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.voids.comp(u, branchId, body);
+  }
+
+  @Auth('bills.print')
+  @Post('refunds')
+  async refund(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body(new ZodValidationPipe(posRefundSchema)) body: PosRefundDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.voids.refund(u, branchId, body);
   }
 }

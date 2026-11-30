@@ -149,6 +149,13 @@
 - **Transfert** : toute la fiche vers un autre client (sa fiche, ou elle devient la sienne) ou des lignes vers un client qui a déjà une fiche. Sans paiement sur l'une des deux fiches : libre ; avec un paiement : approbation. Les paiements et tickets suivent une fiche entière ; une remise ou exonération de la fiche source n'est pas reprise.
 - Statut : PROPOSÉE.
 
+## D-020 — Partage de l'addition, courtoisie sur une ligne, remboursement et avoir
+- Date : 30/11/2026 · Proposée par Claude (comportement de la maquette V15.7), à valider par Ricardo.
+- **Partage** : chaque part est un paiement partiel normal de la fiche (même calcul serveur, même facture à la clôture) ; aucune fiche séparée n'est créée.
+- **Courtoisie sur une ligne** : approbation `orders.cancel` + motif ; la ligne (ou la quantité choisie, la ligne est alors scindée) passe à 0 HTG, le prix d'origine est conservé pour le rapport des courtoisies ; le service et la TCA sont recalculés par le serveur. Le stock est déduit normalement (produit consommé).
+- **Remboursement** sur une facture clôturée : la facture n'est jamais modifiée ; un avoir `AV-####` est créé, motif obligatoire, approbation `refunds.process`, montant plafonné au total facturé moins les remboursements déjà faits, clé d'idempotence. Modes : Cash HTG (caisse ouverte obligatoire, sortie dans l'attendu et le rapport X), carte, MonCash, ou « Avoir client » (crédit sur le compte du client, obligatoire).
+- Statut : PROPOSÉE.
+
 ## Décisions en attente
 - Intégrations : version ASI PMS + documentation API ; QuickBooks Online ou Desktop.
 - PIN sur place en complément du centre d'approbations (D-009).

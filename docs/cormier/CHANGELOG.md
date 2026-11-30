@@ -4,6 +4,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le changelog 
 
 ## [Non publié]
 ### Ajouté
+- 30/11/2026 — **Étape 3d : partage, courtoisie, remboursement** : part d'addition payée comme un paiement partiel ; courtoisie sur une ligne ou une quantité (approbation, prix d'origine conservé) ; remboursement / avoir `AV-####` sur facture clôturée (approbation `refunds.process`, plafond, Cash HTG sorti de la caisse, ou avoir sur compte client) (D-020). Migration `20261130070000_cormier_refunds`. Tests : e2e cormier 38/38, pont `test-live7`.
+- 30/11/2026 — **Fiche : bloc panier vide masqué** pour laisser la place aux lignes de la fiche.
 - 30/11/2026 — **Fiche : en-tête repliable** (une ligne, ▾ pour zone / chambre / serveur) et chambre du client affichée sans ASI PMS (demande de Ricardo, choix A).
 - 30/11/2026 — **Étape 3c : annulations et transferts** : annulation d'article, de commande ou de ticket approuvée par un responsable (PIN sur place ou demande à distance valable 15 min), ligne barrée avec son motif, ticket « Annulé » en cuisine, perte enregistrée si la cuisine avait commencé ; commande en Hold retirée sans autorisation ; transfert d'une fiche entière ou de lignes vers un autre client en cas d'erreur (approbation s'il y a un paiement) (D-019). Tests : e2e 8 nouveaux (`cormier-billing` 27/27), pont `test-live6`.
 - 30/11/2026 — **Étape 3b : comptes de crédit et prépayés** : ouverture et suspension (`credit.manage`), mise sur compte entreprise/personnel/JBS/employé avec plafond et blocage à 30 jours, compte prépayé (acompte puis consommation), encaissement des créances (espèces dans la caisse), relevé du serveur ; TCA JBS au cas par cas (D-018). Tests : e2e crédit 6/6 (`cormier-billing` 19/19), pont `test-live5`.

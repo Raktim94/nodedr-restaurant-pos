@@ -4210,3 +4210,49 @@ model CormierVoid {
   @@index([orderId])
   @@map("cormier_voids")
 }
+
+// Cormier RMS — line offered (courtesy) after approval: billed at 0, the
+// original price kept here for the courtesy reports (étape 3d).
+model CormierComp {
+  id            String   @id @default(cuid())
+  branchId      String
+  orderId       String
+  orderItemId   String   @unique
+  menuItemId    String
+  quantity      Int
+  unitPrice     Decimal  @db.Decimal(12, 2)
+  reason        String
+  requestedById String
+  approvedById  String
+  approvalMode  String
+  createdAt     DateTime @default(now())
+
+  @@index([branchId, createdAt])
+  @@index([orderId])
+  @@map("cormier_comps")
+}
+
+// Cormier RMS — refund on a closed invoice, numbered as a credit note (AV-####).
+model CormierRefund {
+  id              String   @id @default(cuid())
+  branchId        String
+  orderId         String
+  invoiceNo       String
+  creditNoteNo    String
+  amountHtg       Decimal  @db.Decimal(14, 2)
+  method          String // Cash HTG | Carte bancaire | MonCash | Avoir client
+  reason          String
+  cashSessionId   String?
+  accountId       String?
+  requestedById   String
+  approvedById    String
+  approvalMode    String
+  clientRequestId String
+  createdAt       DateTime @default(now())
+
+  @@unique([branchId, creditNoteNo])
+  @@unique([branchId, clientRequestId])
+  @@index([orderId])
+  @@index([cashSessionId])
+  @@map("cormier_refunds")
+}

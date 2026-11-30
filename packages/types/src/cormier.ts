@@ -251,6 +251,23 @@ export const posTransferSchema = z.object({
 });
 export type PosTransferDto = z.infer<typeof posTransferSchema>;
 
+export const posCompSchema = z.object({
+  target: z.object({ lineId: z.string().min(1), qty: z.number().int().positive().max(500) }),
+  reason: z.string().trim().min(2).max(120),
+  approval: approvalProofSchema.optional(),
+});
+export type PosCompDto = z.infer<typeof posCompSchema>;
+
+export const posRefundSchema = z.object({
+  clientRequestId: z.string().trim().min(8).max(80),
+  invoiceNo: z.string().min(1).max(40),
+  amount: z.number().positive().max(100_000_000),
+  method: z.enum(["Cash HTG", "Carte bancaire", "MonCash", "Avoir client"]),
+  reason: z.string().trim().min(2).max(160),
+  approval: approvalProofSchema.optional(),
+});
+export type PosRefundDto = z.infer<typeof posRefundSchema>;
+
 export const approvalRequestSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("void"),
@@ -261,6 +278,16 @@ export const approvalRequestSchema = z.discriminatedUnion("action", [
     action: z.literal("transfer"),
     label: z.string().trim().min(2).max(120),
     payload: posTransferSchema.omit({ approval: true }),
+  }),
+  z.object({
+    action: z.literal("comp"),
+    label: z.string().trim().min(2).max(120),
+    payload: posCompSchema.omit({ approval: true }),
+  }),
+  z.object({
+    action: z.literal("refund"),
+    label: z.string().trim().min(2).max(120),
+    payload: posRefundSchema.omit({ approval: true, clientRequestId: true }),
   }),
 ]);
 export type ApprovalRequestDto = z.infer<typeof approvalRequestSchema>;

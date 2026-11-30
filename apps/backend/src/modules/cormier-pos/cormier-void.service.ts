@@ -11,21 +11,37 @@ import { createHash } from 'crypto';
 import type {
   ApprovalProof,
   ApprovalRequestDto,
+  PosCompDto,
+  PosRefundDto,
   PosTransferDto,
   PosVoidDto,
   SessionUser,
 } from '@nodedr-restaurant/types';
 import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { CormierCashService } from './cormier-cash.service';
+import { round2 } from './cormier-pos.totals';
 import { CustomerLockService } from './customer-lock.service';
 
 const APPROVER_PERMISSION = 'orders.cancel';
+const PERM_FOR: Record<string, string> = {
+  void: 'orders.cancel',
+  transfer: 'orders.cancel',
+  comp: 'orders.cancel',
+  refund: 'refunds.process',
+};
+const APPROVER_PERMS = ['orders.cancel', 'refunds.process'];
 const APPROVAL_TTL_MS = 15 * 60 * 1000;
 const STARTED = new Set(['PREPARING', 'READY', 'SERVED']);
 const KEPT = 'Produit conservé / réaffecté (sans perte confirmée)';
 const LOST = 'Produit jeté / détruit (perte confirmée)';
 
-type Target = PosVoidDto['target'] | Omit<PosTransferDto, 'approval'>;
+type Target =
+  | PosVoidDto['target']
+  | Omit<PosTransferDto, 'approval'>
+  | PosCompDto['target']
+  | RefundTarget;
+type RefundTarget = { invoiceNo: string; amount: number; method: string };
 const keyOf = (target: Target) =>
   createHash('sha256').update(JSON.stringify(target)).digest('hex');
 
@@ -40,6 +56,7 @@ export class CormierVoidService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly lock: CustomerLockService,
+    private readonly cash: CormierCashService,
   ) {}
 
   // --- approvals ---
@@ -51,7 +68,15 @@ export class CormierVoidService {
         action: dto.action,
         label: dto.label,
         targetKey: keyOf(
-          dto.action === 'void' ? dto.payload.target : dto.payload,
+          dto.action === 'void' || dto.action === 'comp'
+            ? dto.payload.target
+            : dto.action === 'refund'
+              ? {
+                  invoiceNo: dto.payload.invoiceNo,
+                  amount: dto.payload.amount,
+                  method: dto.payload.method,
+                }
+              : dto.payload,
         ),
         payload: dto.payload,
         requestedById: user.id,
@@ -76,7 +101,10 @@ export class CormierVoidService {
       },
       data: { status: 'expired' },
     });
-    const approver = user.permissions.includes(APPROVER_PERMISSION);
+    const canApprove = APPROVER_PERMS.filter((p) =>
+      user.permissions.includes(p),
+    );
+    const approver = canApprove.length > 0;
     const rows = await this.prisma.cormierApproval.findMany({
       where: {
         branchId,
@@ -102,17 +130,23 @@ export class CormierVoidService {
         })
       ).map((u) => [u.id, u.name]),
     );
-    return rows.map((r) => ({
-      id: r.id,
-      action: r.action,
-      label: r.label,
-      payload: r.payload,
-      status: r.status,
-      by: names.get(r.requestedById) ?? '',
-      byId: r.requestedById,
-      decidedBy: r.decidedById ? (names.get(r.decidedById) ?? '') : null,
-      at: r.createdAt.toISOString(),
-    }));
+    return rows
+      .filter(
+        (r) =>
+          r.requestedById === user.id ||
+          canApprove.includes(PERM_FOR[r.action] ?? APPROVER_PERMISSION),
+      )
+      .map((r) => ({
+        id: r.id,
+        action: r.action,
+        label: r.label,
+        payload: r.payload,
+        status: r.status,
+        by: names.get(r.requestedById) ?? '',
+        byId: r.requestedById,
+        decidedBy: r.decidedById ? (names.get(r.decidedById) ?? '') : null,
+        at: r.createdAt.toISOString(),
+      }));
   }
 
   async decide(
@@ -121,12 +155,12 @@ export class CormierVoidService {
     id: string,
     decision: 'approved' | 'rejected',
   ) {
-    if (!user.permissions.includes(APPROVER_PERMISSION))
-      throw new ForbiddenException('Manager permission required');
     const a = await this.prisma.cormierApproval.findFirst({
       where: { id, branchId },
     });
     if (!a) throw new NotFoundException('Request not found');
+    if (!user.permissions.includes(PERM_FOR[a.action] ?? APPROVER_PERMISSION))
+      throw new ForbiddenException('Manager permission required');
     if (a.requestedById === user.id)
       throw new ForbiddenException('You cannot approve your own request');
     const r = await this.prisma.cormierApproval.updateMany({
@@ -158,10 +192,10 @@ export class CormierVoidService {
     branchId: string,
     target: Target,
     proof?: ApprovalProof,
+    perm: string = APPROVER_PERMISSION,
   ): Promise<{ id: string; mode: 'self' | 'pin' | 'remote' }> {
     if (!proof) {
-      if (user.permissions.includes(APPROVER_PERMISSION))
-        return { id: user.id, mode: 'self' };
+      if (user.permissions.includes(perm)) return { id: user.id, mode: 'self' };
       throw new ForbiddenException({
         code: 'APPROVAL_REQUIRED',
         message: 'A manager must approve this void',
@@ -209,7 +243,7 @@ export class CormierVoidService {
         pinHash: { not: null },
         branches: { some: { branchId } },
         role: {
-          permissions: { some: { permission: { key: APPROVER_PERMISSION } } },
+          permissions: { some: { permission: { key: perm } } },
         },
       },
       select: { id: true, pinHash: true },
@@ -609,5 +643,254 @@ export class CormierVoidService {
         return { moved: done.moved, whole: done.whole };
       }),
     );
+  }
+
+  // --- courtesy on a line (étape 3d) ---
+
+  /** Offers a sent line (or part of it): billed at 0 after approval, price kept for reports. */
+  async comp(user: SessionUser, branchId: string, dto: PosCompDto) {
+    const line = await this.prisma.orderItem.findFirst({
+      where: {
+        id: dto.target.lineId,
+        order: { branchId, status: 'OPEN' },
+        status: { not: 'CANCELLED' },
+      },
+      select: {
+        id: true,
+        orderId: true,
+        order: { select: { customerId: true, orderNumber: true } },
+      },
+    });
+    if (!line) throw new NotFoundException('Line not found on an open fiche');
+    return this.lock.run(line.order.customerId ?? line.orderId, async () => {
+      const done = await this.prisma.$transaction(async (tx) => {
+        const approver = await this.approverFor(
+          tx,
+          user,
+          branchId,
+          dto.target,
+          dto.approval,
+        );
+        const fresh = await tx.orderItem.findUniqueOrThrow({
+          where: { id: line.id },
+          include: { kotItems: true },
+        });
+        if (Number(fresh.unitPriceSnapshot) === 0)
+          throw new ConflictException('Line already offered or free');
+        const qty = Math.min(dto.target.qty, fresh.quantity);
+        let itemId = fresh.id;
+        if (qty < fresh.quantity) {
+          await tx.orderItem.update({
+            where: { id: fresh.id },
+            data: {
+              quantity: fresh.quantity - qty,
+              lineTotal:
+                Number(fresh.unitPriceSnapshot) * (fresh.quantity - qty),
+            },
+          });
+          const copy = await tx.orderItem.create({
+            data: {
+              orderId: fresh.orderId,
+              menuItemId: fresh.menuItemId,
+              nameSnapshot: fresh.nameSnapshot,
+              unitPriceSnapshot: 0,
+              taxRateSnapshot: fresh.taxRateSnapshot,
+              quantity: qty,
+              lineTotal: 0,
+              kitchenNote: fresh.kitchenNote,
+              status: fresh.status,
+            },
+          });
+          itemId = copy.id;
+          if (fresh.kotItems[0])
+            await tx.kotItem.create({
+              data: {
+                kotId: fresh.kotItems[0].kotId,
+                orderItemId: copy.id,
+                status: fresh.kotItems[0].status,
+              },
+            });
+          const round = await tx.cormierRound.findFirst({
+            where: { orderItemIds: { has: fresh.id } },
+          });
+          if (round)
+            await tx.cormierRound.update({
+              where: { id: round.id },
+              data: { orderItemIds: [...round.orderItemIds, copy.id] },
+            });
+        } else {
+          await tx.orderItem.update({
+            where: { id: fresh.id },
+            data: { unitPriceSnapshot: 0, lineTotal: 0 },
+          });
+        }
+        await tx.cormierComp.create({
+          data: {
+            branchId,
+            orderId: fresh.orderId,
+            orderItemId: itemId,
+            menuItemId: fresh.menuItemId,
+            quantity: qty,
+            unitPrice: fresh.unitPriceSnapshot,
+            reason: dto.reason,
+            requestedById: user.id,
+            approvedById: approver.id,
+            approvalMode: approver.mode,
+          },
+        });
+        return {
+          approver,
+          name: fresh.nameSnapshot,
+          qty,
+          value: round2(Number(fresh.unitPriceSnapshot) * qty),
+        };
+      });
+      await this.audit.record({
+        userId: user.id,
+        action: 'cormier.comp',
+        entity: 'Order',
+        entityId: line.orderId,
+        metadata: {
+          orderNumber: line.order.orderNumber,
+          item: done.name,
+          qty: done.qty,
+          value: done.value,
+          reason: dto.reason,
+          approvedById: done.approver.id,
+          approvalMode: done.approver.mode,
+        },
+      });
+      return { offered: done.qty, value: done.value };
+    });
+  }
+
+  // --- refund / credit note on a closed invoice (étape 3d) ---
+
+  async refund(user: SessionUser, branchId: string, dto: PosRefundDto) {
+    const dup = await this.prisma.cormierRefund.findUnique({
+      where: {
+        branchId_clientRequestId: {
+          branchId,
+          clientRequestId: dto.clientRequestId,
+        },
+      },
+    });
+    if (dup)
+      return {
+        duplicate: true,
+        creditNoteNo: dup.creditNoteNo,
+        amount: Number(dup.amountHtg),
+      };
+    const bill = await this.prisma.cormierOrderBilling.findFirst({
+      where: { branchId, invoiceNo: dto.invoiceNo, closedAt: { not: null } },
+      include: { order: { select: { id: true, customerId: true } } },
+    });
+    if (!bill) throw new NotFoundException('Invoice not found');
+    const target = {
+      invoiceNo: dto.invoiceNo,
+      amount: dto.amount,
+      method: dto.method,
+    };
+    const r = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'cormier-refund:' + branchId}))`;
+      const already = await tx.cormierRefund.aggregate({
+        where: { branchId, invoiceNo: dto.invoiceNo },
+        _sum: { amountHtg: true },
+      });
+      const left = round2(
+        Number(bill.total ?? 0) - Number(already._sum.amountHtg ?? 0),
+      );
+      if (dto.amount > left + 0.005)
+        throw new BadRequestException({
+          code: 'REFUND_TOO_HIGH',
+          message: `At most ${left} HTG left to refund on this invoice`,
+        });
+      const approver = await this.approverFor(
+        tx,
+        user,
+        branchId,
+        target,
+        dto.approval,
+        'refunds.process',
+      );
+      let cashSessionId: string | null = null;
+      let accountId: string | null = null;
+      if (dto.method === 'Cash HTG') {
+        const session = await this.cash.open(branchId, tx);
+        if (!session)
+          throw new ConflictException({
+            code: 'CASH_CLOSED',
+            message: 'Open the cash register to refund in cash',
+          });
+        cashSessionId = session.id;
+      }
+      if (dto.method === 'Avoir client') {
+        const prof = bill.order.customerId
+          ? await tx.cormierCustomerProfile.findUnique({
+              where: { customerId: bill.order.customerId },
+            })
+          : null;
+        if (!prof?.creditStatus)
+          throw new BadRequestException({
+            code: 'AVOIR_NEEDS_ACCOUNT',
+            message: 'This customer has no credit or prepaid account',
+          });
+        accountId = prof.customerId;
+      }
+      const n = await tx.cormierRefund.count({ where: { branchId } });
+      const creditNoteNo = `AV-${String(n + 1).padStart(4, '0')}`;
+      const row = await tx.cormierRefund.create({
+        data: {
+          branchId,
+          orderId: bill.order.id,
+          invoiceNo: dto.invoiceNo,
+          creditNoteNo,
+          amountHtg: dto.amount,
+          method: dto.method,
+          reason: dto.reason,
+          cashSessionId,
+          accountId,
+          requestedById: user.id,
+          approvedById: approver.id,
+          approvalMode: approver.mode,
+          clientRequestId: dto.clientRequestId,
+        },
+      });
+      if (accountId)
+        await tx.cormierAccountEntry.create({
+          data: {
+            branchId,
+            customerId: accountId,
+            kind: 'pay',
+            amountHtg: dto.amount,
+            method: 'Avoir',
+            ref: `${creditNoteNo} sur ${dto.invoiceNo}`,
+            orderId: bill.order.id,
+            clientRequestId: `refund:${row.id}`,
+            byId: user.id,
+          },
+        });
+      return { row, approver };
+    });
+    await this.audit.record({
+      userId: user.id,
+      action: 'cormier.refund',
+      entity: 'Order',
+      entityId: bill.order.id,
+      metadata: {
+        invoiceNo: dto.invoiceNo,
+        creditNoteNo: r.row.creditNoteNo,
+        amount: dto.amount,
+        method: dto.method,
+        reason: dto.reason,
+        approvedById: r.approver.id,
+        approvalMode: r.approver.mode,
+      },
+    });
+    return {
+      duplicate: false,
+      creditNoteNo: r.row.creditNoteNo,
+      amount: dto.amount,
+    };
   }
 }
