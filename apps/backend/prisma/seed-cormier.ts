@@ -434,7 +434,7 @@ async function main() {
         data: {
           branchId: B,
           supplierId: `${B}-sup-${po.sup}`,
-          poNumber: `PO-${String(k + 1).padStart(4, '0')}`,
+          poNumber: `BC-${String(k + 1).padStart(4, '0')}`,
           status: 'SENT',
           expectedDate: new Date(
             Date.UTC(new Date().getUTCFullYear(), m - 1, d),

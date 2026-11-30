@@ -73,6 +73,13 @@ Les commandes renvoient `serviceZone` (`id`, `name`, …) dans la liste des comm
 | — | `GET /stock` | | ajoute `transformations`, `transformPending`, `transformLog`, `yieldNotices` |
 | POST | `/api/v1/cormier/pos/stock/receptions` | `inventory.manage` | `{clientRequestId, supplierId, purchaseOrderId?, invoiceNo?, lines[{ingredientId, delivered, rejected, unitCost?, lot?, expiry?}]}` → BR-#### (D-026) |
 | — | `GET /stock` | | ajoute `suppliers`, `purchaseOrders`, `receptions`, `priceNotices` |
+| POST | `/api/v1/cormier/pos/purchasing/requests` | `purchase.manage` | `{clientRequestId, department, priority, budget?, notes?, lines[{ingredientId, quantity}]}` → DA-#### (D-027) |
+| POST | `/api/v1/cormier/pos/purchasing/requests/:id/decision` | `purchase.approve`, pas le demandeur | `{decision: approve|reject, reason?}` (motif obligatoire si rejet) |
+| POST | `/api/v1/cormier/pos/purchasing/requests/:id/quotes` | `purchase.manage` | `{clientRequestId, supplierId, leadDays, terms?, prices[{ingredientId, unitPrice}]}` → CT-#### |
+| POST | `/api/v1/cormier/pos/purchasing/requests/:id/order` | `purchase.manage` | `{clientRequestId, quotationId}` ou `{clientRequestId, supplierId, prices[]}` (sans cotation) ; `expectedDate?` → BC-#### |
+| POST | `/api/v1/cormier/pos/purchasing/receptions/:id/invoice` | `accounting.manage` | `{clientRequestId, invoiceNo, invoiceDate, dueDate?, amount}` → `{matched, gap}` ; erreurs `ALREADY_INVOICED`, `INVOICE_DUPLICATE` |
+| POST | `/api/v1/cormier/pos/purchasing/invoices/:id/payments` | `accounting.manage` | `{clientRequestId, amount, method: Virement|Chèque|Espèces (trésorerie)|MonCash, reference?}` → `{rest}` ; erreurs `OVERPAY`, `INVOICE_CLOSED` ; hors caisse |
+| — | `GET /stock` | | ajoute `purchaseRequests` (avec `quotes`), `poFlags`, `supplierInvoices` |
 | POST | `/api/v1/cormier/pos/comp` | `orders.create` (+ approbation `orders.cancel`) | `{target: {lineId, qty}, reason, approval?}` : courtoisie sur une ligne |
 | POST | `/api/v1/cormier/pos/refunds` | `bills.print` (+ approbation `refunds.process`) | `{clientRequestId, invoiceNo, amount, method: Cash HTG|Carte bancaire|MonCash|Avoir client, reason, approval?}` → avoir `AV-####` |
 | POST / GET | `/api/v1/cormier/pos/approvals` | `orders.create` / session | Demande d'autorisation à distance ; liste (responsable : toutes, sinon les siennes) |

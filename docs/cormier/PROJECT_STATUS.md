@@ -39,6 +39,8 @@ Mis à jour : 29/11/2026 · Référence upstream : `77ed261` (NodeDR v1.47.0-3)
 | Parcours transformation (Chrome) | 30/11/2026 | Cloud Claude | Chef : TR-0034 poisson 4 kg ; direction : validation, rendement 78,8 %, stocks brut et filets à jour |
 | Backend e2e réceptions (TEST 19 : sans bon, écart de prix, bon partiel puis complet, facture en double) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **3/3** (cormier 59/59) |
 | Parcours réception (Chrome) | 30/11/2026 | Cloud Claude | Store : contrôle du bon PO-0002 (5 kg de porc refusés), BR-0211 « Facture attendue », bon en réception partielle |
+| Backend e2e achats (demande → approbation → cotations → bon ; bon sans cotation ; facture rapprochée et payée hors caisse ; écart de facture et facture en double) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **4/4** (cormier 63/63) ; unitaires 704/704 |
+| Parcours achats (Chrome) | 30/11/2026 | Cloud Claude | Store : DA-0001 (bière 48 u, poulet 10 kg) ; Direction : approbation ; store : cotation, choix, BC-0001, réception BR-0213 ; comptable : facture rapprochée et payée (soldée), autre facture avec écart de 500 HTG payée en partie, dette fournisseur affichée |
 | Matériel (T27) | — | — | Non exécutés |
 
 ## Fonctionnalités
