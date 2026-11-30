@@ -127,7 +127,7 @@ run('Cormier: food cost réel (e2e)', () => {
     await app?.close();
   });
 
-  it('theoretical vs real per department, with courtesy, void, loss and count (TEST 20)', async () => {
+  it('theoretical vs real per department: discount spread, courtesy apart, void, loss and count (TEST 20)', async () => {
     await send(4); // sold: 8 000 HTG, 2 kg
     const c = await send(1); // offered
     await owner
@@ -171,6 +171,11 @@ run('Cormier: food cost réel (e2e)', () => {
       })
       .expect(201);
 
+    // 10 % off the fiche: net sales 7 200.
+    await owner
+      .post(`/api/v1/cormier/pos/customers/${cid}/discount${q}`)
+      .send({ type: 'pct', value: 10, reason: 'Client régulier' })
+      .expect(201);
     await waiter
       .get(`/api/v1/cormier/pos/stock/foodcost${q}&period=week`)
       .expect(403);
@@ -181,11 +186,11 @@ run('Cormier: food cost réel (e2e)', () => {
     ).body;
     const d = r.departments.find((x: { name: string }) => x.name === place);
     expect(d).toMatchObject({
-      sales: 8000,
+      sales: 7200,
       theoretical: 800,
-      theoreticalPct: 10,
-      real: 1800,
-      realPct: 22.5,
+      theoreticalPct: 11.11,
+      real: 1600, // offered 0.5 kg shown apart
+      realPct: 22.22,
       courtesy: 200,
       waste: 400,
       countGap: 200,
@@ -196,8 +201,8 @@ run('Cormier: food cost réel (e2e)', () => {
       place,
       unit: 'kg',
       theoretical: 2,
-      real: 4.5,
-      value: 1000,
+      real: 4,
+      value: 800,
     });
     const day = (
       await owner
@@ -206,6 +211,6 @@ run('Cormier: food cost réel (e2e)', () => {
     ).body;
     expect(
       day.departments.find((x: { name: string }) => x.name === place).sales,
-    ).toBe(8000);
+    ).toBe(7200);
   });
 });

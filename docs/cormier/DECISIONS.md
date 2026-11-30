@@ -191,14 +191,15 @@
 - Statut : PROPOSÉE.
 
 ## D-024 — Food cost réel par département
-- Date : 30/11/2026 · Formules du cahier des charges (§13), méthode de calcul proposée par Claude.
+- Date : 30/11/2026 · Formules du cahier des charges (§13) ; méthode proposée par Claude ; **remises réparties et courtoisies à part validées par Ricardo le 30/11/2026**.
 - **Département** = emplacement de stock du centre de préparation (Cuisine principale, Grill, Bar = beverage cost, Cuisine petit-déj.). Un article dont le centre n'a pas d'emplacement est compté dans « Autres ».
-- **Ventes nettes** : lignes envoyées sur la période, encore sur la note, au prix facturé hors taxes et hors service, **avant les remises de fiche** (limite connue : une remise globale n'est pas répartie par département). Les lignes offertes et annulées ne sont pas des ventes.
+- **Ventes nettes** : lignes envoyées sur la période, encore sur la note, au prix facturé hors taxes et hors service ; **la remise de la fiche est répartie au prorata** des lignes de la fiche. Les lignes offertes et annulées ne sont pas des ventes.
 - **Food cost théorique** = coût recette des lignes vendues (quantités et coûts figés à l'envoi) ÷ ventes nettes × 100.
-- **Food cost réel** = ce qui est réellement sorti de l'emplacement ÷ les mêmes ventes × 100 : ingrédients des lignes envoyées (vendues, offertes, annulées après préparation ; moins ce qui est revenu), pertes déclarées, et écarts des comptages INV-#### (un manquant constaté est une consommation, un surplus la réduit). C'est l'identité « stock initial + entrées − stock final − transferts sortants » sans compter deux fois : transferts et production sont internes (les intrants deviennent la préparation, qui est comptée quand elle est vendue).
-- Pour chaque département : courtoisies, pertes et écart d'inventaire valorisés à part. **Plus gros écarts** : quantité théorique vs réelle par article et emplacement, valorisée au coût moyen.
+- **Food cost réel** = ce qui est réellement sorti de l'emplacement pour la vente ÷ les mêmes ventes × 100 : ingrédients des lignes envoyées (moins ce qui est revenu), annulées après préparation, pertes déclarées, et écarts des comptages INV-#### (un manquant constaté est une consommation, un surplus la réduit). Transferts et production sont internes et ne sont pas comptés deux fois.
+- **Courtoisies à part** (food cost « net ») : le coût des lignes offertes sort bien du stock mais n'entre ni dans les ventes ni dans le réel comparé au théorique ; il est affiché sur sa propre ligne par département (décision de la direction, pas dérive de la cuisine). Les repas du personnel suivront la même règle.
+- Pour chaque département : courtoisies, pertes et écart d'inventaire valorisés. **Plus gros écarts** : quantité théorique vs réelle par article et emplacement (hors courtoisies), valorisée au coût moyen.
 - Périodes : aujourd'hui, semaine (du lundi), mois, à l'heure d'Haïti. Réservé à `inventory.manage` ou `reports.financial.view`. Calcul serveur uniquement.
-- Statut : PROPOSÉE (en particulier : ventes avant remises de fiche, courtoisies dans le réel).
+- Statut : VALIDÉE.
 
 ## Décisions en attente
 - Intégrations : version ASI PMS + documentation API ; QuickBooks Online ou Desktop.

@@ -67,10 +67,10 @@ type ItemAcc = {
 };
 
 // Cormier RMS étape 4d (D-024): food cost per department (= stock place of the
-// preparation centre). Theoretical: recipe cost of the lines sold at a price,
-// over their net sales. Real: what actually left the place: everything sent
-// (sold, offered, voided after preparation; minus what came back), declared
-// losses, and count adjustments (a shortfall found by a count is consumption).
+// preparation centre). Net sales: lines sold at a price, fiche discount spread
+// pro rata. Theoretical: recipe cost of those lines / net sales. Real: what
+// left the place (sent lines minus what came back, voided after preparation,
+// declared losses, count shortfalls) minus offered lines, shown apart.
 // Production is internal (inputs become a prepared item) and not counted twice.
 @Injectable()
 export class CormierFoodCostService {
@@ -123,6 +123,7 @@ export class CormierFoodCostService {
       },
       select: {
         id: true,
+        orderId: true,
         menuItemId: true,
         quantity: true,
         unitPriceSnapshot: true,
@@ -201,24 +202,60 @@ export class CormierFoodCostService {
         places.find((x) => x.name.toLowerCase() === station.toLowerCase());
       return p ? p.name : OTHER;
     };
-    // Sales and theoretical cost of the lines still on the bill.
+    // Fiche discount spread over the lines of the fiche, pro rata (D-024).
+    const orderIds = [...new Set(lines.map((l) => l.orderId))];
+    const [billing, allLines] = await Promise.all([
+      this.prisma.cormierOrderBilling.findMany({
+        where: { orderId: { in: orderIds }, discType: { not: null } },
+      }),
+      this.prisma.orderItem.findMany({
+        where: { orderId: { in: orderIds }, status: { not: 'CANCELLED' } },
+        select: { orderId: true, quantity: true, unitPriceSnapshot: true },
+      }),
+    ]);
+    const subtotal = new Map<string, number>();
+    for (const l of allLines)
+      subtotal.set(
+        l.orderId,
+        (subtotal.get(l.orderId) ?? 0) +
+          Number(l.unitPriceSnapshot) * l.quantity,
+      );
+    const factor = new Map<string, number>();
+    for (const b of billing) {
+      const sub = subtotal.get(b.orderId) ?? 0;
+      if (sub <= 0 || !b.discValue) continue;
+      const v = Number(b.discValue);
+      const disc = Math.min(
+        sub,
+        b.discType === 'pct' ? (sub * Math.min(100, v)) / 100 : v,
+      );
+      factor.set(b.orderId, 1 - disc / sub);
+    }
+    // Sales and theoretical cost of the lines still on the bill. Offered lines
+    // are a management decision: their cost is shown apart and taken out of the
+    // real cost compared with the theoretical one (D-024).
     for (const l of lines) {
       const d = placeOfStation(l.menuItem?.station?.name);
-      const a = acc(d);
       const recipe =
         byLine.get(l.id) ??
         byRoundItem.get(`${roundOfItem.get(l.id)}|${l.menuItemId}`) ??
         [];
-      const cost = recipe.reduce(
+      if (comps.has(l.id)) {
+        for (const u of recipe) {
+          const p = (u.locationId && placeName.get(u.locationId)) || d;
+          const q = Number(u.perUnit) * l.quantity;
+          acc(p).courtesy += q * Number(u.unitCost);
+          item(u.ingredientId, p).realQty -= q;
+        }
+        continue;
+      }
+      const a = acc(d);
+      a.sales +=
+        Number(l.unitPriceSnapshot) * l.quantity * (factor.get(l.orderId) ?? 1);
+      a.theo += recipe.reduce(
         (s, u) => s + Number(u.perUnit) * l.quantity * Number(u.unitCost),
         0,
       );
-      if (comps.has(l.id)) {
-        a.courtesy += cost;
-        continue;
-      }
-      a.sales += Number(l.unitPriceSnapshot) * l.quantity; // as billed (before fiche discounts)
-      a.theo += cost;
       for (const u of recipe) {
         const it = item(
           u.ingredientId,
@@ -249,6 +286,7 @@ export class CormierFoodCostService {
       acc(p).count += v;
       item(m.ingredientId, p).realQty += q;
     }
+    for (const a of dept.values()) a.real -= a.courtesy;
     const pct = (v: number, s: number) => (s > 0 ? r2((v / s) * 100) : null);
     const departments = [...dept.entries()]
       .filter(([, a]) => a.sales || a.real || a.theo)
