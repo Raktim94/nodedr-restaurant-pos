@@ -31,6 +31,8 @@ Mis à jour : 29/11/2026 · Référence upstream : `77ed261` (NodeDR v1.47.0-3)
 | Parcours stock (Chrome) | 30/11/2026 | Cloud Claude | Serveur : Poulet grillé ×2 + Prestige ×3 → Bar 3 u déduits, Grill négatif avec alerte ; responsable store : Stock, Déductions, Mouvements, Fiches |
 | Backend e2e store (TEST 17, 18, pertes, retour qualité) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **5/5** (cormier 49/49) |
 | Parcours store (Chrome) | 30/11/2026 | Cloud Claude | Chef : DI riz Store → Grill ; responsable de salle : approbation, poisson renvoyé pour qualité « À vérifier », avis « Contrôler le lot » ; store : préparer, expédier ; chef : réception ; Mouvements avec les transferts |
+| Backend e2e règles et production (TEST 15/16 sans double déduction) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **3/3** (cormier 52/52) |
+| Parcours production (Chrome) | 30/11/2026 | Cloud Claude | Chef : lot PR-0001 de 3 L de sauce créole, intrants listés, coûts masqués ; fenêtre « Produire » |
 | Matériel (T27) | — | — | Non exécutés |
 
 ## Fonctionnalités

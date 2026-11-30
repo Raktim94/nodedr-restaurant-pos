@@ -270,6 +270,7 @@ async function main() {
       prepared: boolean;
     }[];
     recipes: Record<string, [string, number][]>;
+    preparations: { id: string; plan: number; ing: [string, number][] }[];
   };
   const admin = await prisma.user.findFirstOrThrow({
     where: { restaurantId: R, email: 'admin@cormier.local' },
@@ -326,6 +327,34 @@ async function main() {
           },
         });
     });
+  }
+  // Étape 4c: formulas of the prepared items (per unit produced) and the daily plan.
+  for (const p of stockData.preparations) {
+    const outputIngredientId = `${B}-ing-${p.id}`;
+    await prisma.ingredient.update({
+      where: { id: outputIngredientId },
+      data: { parLevel: p.plan },
+    });
+    const prep = await prisma.preparation.upsert({
+      where: { outputIngredientId },
+      update: {},
+      create: { branchId: B, outputIngredientId, batchOutputQty: 1 },
+    });
+    for (const [ing, q] of p.ing)
+      await prisma.preparationLine.upsert({
+        where: {
+          preparationId_ingredientId: {
+            preparationId: prep.id,
+            ingredientId: `${B}-ing-${ing}`,
+          },
+        },
+        update: {},
+        create: {
+          preparationId: prep.id,
+          ingredientId: `${B}-ing-${ing}`,
+          quantity: q,
+        },
+      });
   }
   for (const [pid, lines] of Object.entries(stockData.recipes)) {
     const menuItemId = `${B}-${pid}`;

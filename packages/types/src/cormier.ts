@@ -308,6 +308,21 @@ export const voidReviewSchema = z.object({
 });
 export type VoidReviewDto = z.infer<typeof voidReviewSchema>;
 
+// --- Étape 4c : règles de stock et production (D-023) ---
+export const stockRuleSchema = z.object({
+  type: z.enum(["recipe", "direct", "none"]),
+  lines: z.array(z.tuple([z.string().min(1).max(60), z.number().positive().max(100_000)])).max(40),
+  reason: z.string().trim().min(3).max(200),
+});
+export type StockRuleDto = z.infer<typeof stockRuleSchema>;
+export const productionSchema = z.object({
+  clientRequestId: z.string().trim().min(8).max(100),
+  ingredientId: z.string().min(1).max(60),
+  quantity: z.number().positive().max(100_000),
+  expiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+export type ProductionDto = z.infer<typeof productionSchema>;
+
 export const approvalRequestSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("void"),

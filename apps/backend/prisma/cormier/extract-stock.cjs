@@ -12,5 +12,5 @@ const src=[line('const INV='),line('const IB='),line('const R='),line("[['i20'")
  'globalThis.out={INV,R,PREP};'].join('\n');
 const ctx={console,Math,Number,Object,JSON,Date,String,Array};ctx.globalThis=ctx;vm.runInNewContext(src,ctx);
 const {INV,R,PREP}=ctx.out;
-fs.writeFileSync(process.argv[3],JSON.stringify({items:INV.map(i=>({id:i.id,sku:i.sku||null,n:i.n,u:i.u,stock:i.stock,min:i.min,cost:Math.round(i.cost*100)/100,loc:i.loc,prepared:!!i.prepared})),recipes:R,preparations:PREP.map(p=>({id:p.id,n:p.n,u:p.u,ing:p.ing}))},null,1));
+fs.writeFileSync(process.argv[3],JSON.stringify({items:INV.map(i=>({id:i.id,sku:i.sku||null,n:i.n,u:i.u,stock:i.stock,min:i.min,cost:Math.round(i.cost*100)/100,loc:i.loc,prepared:!!i.prepared})),recipes:R,preparations:PREP.map(p=>({id:p.id,n:p.n,u:p.u,plan:p.plan,ing:p.ing}))},null,1));
 console.log(INV.length,'items',Object.keys(R).length,'recipes');

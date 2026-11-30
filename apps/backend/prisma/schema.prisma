@@ -4356,3 +4356,26 @@ model CormierStockCount {
   @@unique([branchId, clientRequestId])
   @@map("cormier_stock_counts")
 }
+
+// Cormier RMS étape 4c (D-023) — production lot PR-####: the inputs leave the
+// place of the prepared item, the prepared item enters it at their cost.
+model CormierProductionLot {
+  id              String   @id @default(cuid())
+  branchId        String
+  number          Int
+  ingredientId    String // prepared item produced
+  locationId      String?
+  quantity        Decimal  @db.Decimal(12, 3)
+  totalCost       Decimal  @db.Decimal(14, 2)
+  unitCost        Decimal  @db.Decimal(12, 4)
+  expiry          DateTime @db.Date
+  inputs          Json // [{ingredientId, quantity, unitCost, value}]
+  clientRequestId String
+  createdById     String
+  createdAt       DateTime @default(now())
+
+  @@unique([branchId, number])
+  @@unique([branchId, clientRequestId])
+  @@index([branchId, createdAt])
+  @@map("cormier_production_lots")
+}

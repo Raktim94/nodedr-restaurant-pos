@@ -181,6 +181,15 @@
 - Nouvelles permissions : `stock.request` (chef, cuisine, barman, store, responsable de salle) et `stock.approve` (responsable de salle ; direction et administrateur ont tout).
 - Statut : PROPOSÉE.
 
+## D-023 — Règles de stock des plats et lots de production
+- Date : 30/11/2026 · Comportement de la maquette V15.7, mise en œuvre proposée par Claude.
+- **Règle de stock d'un article du menu** (bouton de « Menu et prix ») : *recette* (ingrédients et quantités par portion, dans l'unité du stock), *article direct* (un seul article de stock, ex. bière) ou *prestation sans stock*. Modification réservée à `menu.price`, justification obligatoire. Chaque version (avant, après, qui, quand, pourquoi) est gardée dans le journal d'audit (`cormier.stock_rule`). Une prestation sans stock se vend sans déduction et sans alerte.
+- **Lot de production PR-####** (sauces, marinades, jus…) : `production.record` ou `inventory.manage`, quantité et date d'expiration obligatoires. Les intrants sortent de l'emplacement de la préparation (refus si l'emplacement n'en a pas assez : on n'invente pas de stock) ; la préparation y entre au coût des intrants (coût moyen pondéré).
+- **Pas de double déduction** : un plat dont la recette utilise une préparation déduit la préparation, jamais ses ingrédients bruts une seconde fois (TEST 16).
+- « Prévu » du jour = quantité cible de la préparation (`parLevel` NodeDR) ; « Produit », « Consommé », « Perte » = mouvements du jour.
+- Coûts des lots visibles seulement avec `inventory.manage` ou `reports.financial.view` (le chef voit les quantités).
+- Statut : PROPOSÉE.
+
 ## Décisions en attente
 - Intégrations : version ASI PMS + documentation API ; QuickBooks Online ou Desktop.
 - PIN sur place en complément du centre d'approbations (D-009).

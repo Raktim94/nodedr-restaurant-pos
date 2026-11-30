@@ -546,5 +546,157 @@ run('Cormier: stock à l’envoi (e2e)', () => {
         await prisma.cormierWaste.count({ where: { voidId: lost.id } }),
       ).toBe(1);
     });
+    describe('règles de stock et production (étape 4c, D-023)', () => {
+      let sauce: string;
+      const rule = (a: typeof owner, id: string, body: object) =>
+        a.post(`/api/v1/cormier/pos/stock/rules/${id}${q}`).send(body);
+
+      it('stock rule of a dish: menu.price only, every version audited', async () => {
+        await rule(waiter, noRecipe, {
+          type: 'recipe',
+          lines: [[rice, 0.2]],
+          reason: 'Fiche validée',
+        }).expect(403);
+        await rule(owner, noRecipe, {
+          type: 'direct',
+          lines: [
+            [rice, 1],
+            [ingId, 1],
+          ],
+          reason: 'Erreur',
+        }).expect(400);
+        await rule(owner, noRecipe, {
+          type: 'recipe',
+          lines: [[rice, 0.2]],
+          reason: 'Fiche validée',
+        }).expect(201);
+        let v = await view();
+        expect(v.rules[noRecipe]).toBe('recipe');
+        expect(v.recipes[noRecipe]).toEqual([[rice, 0.2]]);
+        await rule(owner, noRecipe, {
+          type: 'none',
+          lines: [],
+          reason: 'Prestation sans stock',
+        }).expect(201);
+        v = await view();
+        expect(v.rules[noRecipe]).toBe('none');
+        expect(v.recipes[noRecipe]).toBeUndefined();
+        const audits = await prisma.auditLog.findMany({
+          where: { entityId: noRecipe, action: 'cormier.stock_rule' },
+          orderBy: { createdAt: 'asc' },
+        });
+        expect(audits).toHaveLength(2);
+        expect(audits[1].metadata).toMatchObject({
+          before: { type: 'recipe', lines: [[rice, 0.2]] },
+          after: { type: 'none' },
+          reason: 'Prestation sans stock',
+        });
+        // No stock: sold without deduction and without alert.
+        const r = await send([{ pid: noRecipe, q: 1 }]);
+        expect(r.body.stockAlerts).toEqual([]);
+      });
+
+      it('production lot: inputs leave the place, the prepared item enters at their cost', async () => {
+        sauce = (
+          await prisma.ingredient.create({
+            data: {
+              branchId: BRANCH,
+              name: `Sauce ${tag}`,
+              unit: 'L',
+              kind: 'PREPARED',
+              storageLocation: `Grill ${tag}`,
+              parLevel: 4,
+              preparation: {
+                create: {
+                  branchId: BRANCH,
+                  batchOutputQty: 2,
+                  lines: { create: { ingredientId: rice, quantity: 1 } },
+                },
+              },
+            },
+          })
+        ).id;
+        const riceBefore = await at(rice, `Grill ${tag}`);
+        const body = {
+          clientRequestId: rid(),
+          ingredientId: sauce,
+          quantity: 4,
+          expiry: '2026-12-02',
+        };
+        await waiter
+          .post(`/api/v1/cormier/pos/stock/production${q}`)
+          .send(body)
+          .expect(403);
+        const r = (
+          await chef
+            .post(`/api/v1/cormier/pos/stock/production${q}`)
+            .send(body)
+            .expect(201)
+        ).body;
+        expect(r.no).toMatch(/^PR-\d{4}$/);
+        expect(r.total).toBe(0); // the chef does not see costs
+        expect(
+          Number(
+            (
+              await prisma.cormierProductionLot.findUniqueOrThrow({
+                where: { id: r.id },
+              })
+            ).totalCost,
+          ),
+        ).toBe(200);
+        expect(
+          (
+            await chef
+              .post(`/api/v1/cormier/pos/stock/production${q}`)
+              .send(body)
+              .expect(201)
+          ).body.duplicate,
+        ).toBe(true);
+        expect(await at(rice, `Grill ${tag}`)).toBe(riceBefore - 2);
+        expect(await at(sauce, `Grill ${tag}`)).toBe(4);
+        const s = await prisma.ingredient.findUniqueOrThrow({
+          where: { id: sauce },
+        });
+        expect(Number(s.currentStock)).toBe(4);
+        expect(Number(s.costPerUnit)).toBe(50);
+        const big = await chef
+          .post(`/api/v1/cormier/pos/stock/production${q}`)
+          .send({ ...body, clientRequestId: rid(), quantity: 100 })
+          .expect(409);
+        expect(JSON.stringify(big.body)).toContain('STOCK_SHORT');
+        const v = await view();
+        expect(
+          v.preparations.find((p: { id: string }) => p.id === sauce),
+        ).toMatchObject({
+          plan: 4,
+          done: 4,
+          ing: [[rice, 0.5]],
+          exp: '02/12',
+        });
+        expect(v.prodlog[0]).toMatchObject({
+          no: r.no,
+          quantity: 4,
+          total: 200,
+        });
+      });
+
+      it('a dish using the prepared item takes the sauce, never the raw rice again (TEST 16)', async () => {
+        await rule(owner, noRecipe, {
+          type: 'recipe',
+          lines: [[sauce, 0.25]],
+          reason: 'Fiche validée',
+        }).expect(201);
+        const riceBefore = await at(rice, `Grill ${tag}`);
+        const r = await send([{ pid: noRecipe, q: 2 }]);
+        expect(r.body.stockAlerts).toEqual([]);
+        expect(await at(sauce, `Grill ${tag}`)).toBe(3.5);
+        expect(await at(rice, `Grill ${tag}`)).toBe(riceBefore);
+        expect(
+          (await view()).preparations.find(
+            (p: { id: string }) => p.id === sauce,
+          ).used,
+        ).toBe(0.5);
+      });
+    });
   });
 });

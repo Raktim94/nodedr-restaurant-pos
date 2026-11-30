@@ -10,6 +10,10 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import {
   approvalDecisionSchema,
+  productionSchema,
+  stockRuleSchema,
+  type ProductionDto,
+  type StockRuleDto,
   stockCountSchema,
   stockRequestCreateSchema,
   stockRequestStepSchema,
@@ -70,6 +74,7 @@ import { CormierCashService } from './cormier-cash.service';
 import { CormierCreditService } from './cormier-credit.service';
 import { CormierStockService } from './cormier-stock.service';
 import { CormierStoreService } from './cormier-store.service';
+import { CormierProductionService } from './cormier-production.service';
 import { CormierVoidService } from './cormier-void.service';
 import { CormierPosService } from './cormier-pos.service';
 
@@ -85,6 +90,7 @@ export class CormierPosController {
     private readonly voids: CormierVoidService,
     private readonly stockSvc: CormierStockService,
     private readonly store: CormierStoreService,
+    private readonly production: CormierProductionService,
     private readonly branchAccess: BranchAccessService,
   ) {}
 
@@ -97,7 +103,35 @@ export class CormierPosController {
   ) {
     await this.branchAccess.assertAccess(u.restaurantId, branchId);
     const stock = await this.stockSvc.view(u, branchId);
-    return { ...stock, ...(await this.store.view(u, branchId, stock.cost)) };
+    return {
+      ...stock,
+      ...(await this.store.view(u, branchId, stock.cost)),
+      ...(await this.production.view(branchId, stock.cost)),
+    };
+  }
+
+  // --- étape 4c : règles de stock et production (D-023) ---
+  @Auth()
+  @Post('stock/rules/:menuItemId')
+  async stockRule(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('menuItemId') menuItemId: string,
+    @Body(new ZodValidationPipe(stockRuleSchema)) dto: StockRuleDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.production.setRule(u, branchId, menuItemId, dto);
+  }
+
+  @Auth()
+  @Post('stock/production')
+  async produce(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body(new ZodValidationPipe(productionSchema)) dto: ProductionDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.production.produce(u, branchId, dto);
   }
 
   // --- étape 4b : mouvements du store (D-022) ---

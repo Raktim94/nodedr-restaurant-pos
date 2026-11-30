@@ -8,6 +8,7 @@ import { CormierCashService } from './cormier-cash.service';
 import { CormierCreditService } from './cormier-credit.service';
 import { CormierStockService } from './cormier-stock.service';
 import { CormierStoreService } from './cormier-store.service';
+import { CormierProductionService } from './cormier-production.service';
 import { CormierVoidService } from './cormier-void.service';
 import { CustomerLockService } from './customer-lock.service';
 import { CormierPosController } from './cormier-pos.controller';
@@ -24,6 +25,7 @@ import { CormierPosService } from './cormier-pos.service';
     CormierVoidService,
     CormierStockService,
     CormierStoreService,
+    CormierProductionService,
     CustomerLockService,
     BranchAccessService,
   ],

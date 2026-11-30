@@ -627,6 +627,7 @@
    "id": "pr1",
    "n": "Sauce créole (base)",
    "u": "L",
+   "plan": 12,
    "ing": [
     [
      "i3",
@@ -646,6 +647,7 @@
    "id": "pr2",
    "n": "Marinade poulet",
    "u": "kg",
+   "plan": 15,
    "ing": [
     [
      "i1",
@@ -661,6 +663,7 @@
    "id": "pr3",
    "n": "Riz djon djon cuit",
    "u": "kg",
+   "plan": 20,
    "ing": [
     [
      "i2",
@@ -676,6 +679,7 @@
    "id": "pr4",
    "n": "Jus de grenadia (pichet)",
    "u": "L",
+   "plan": 8,
    "ing": [
     [
      "i35",
@@ -687,6 +691,7 @@
    "id": "pr5",
    "n": "Pikliz",
    "u": "kg",
+   "plan": 4,
    "ing": [
     [
      "i19",

@@ -1775,7 +1775,7 @@ if(LIVE&&['fc','fdisc','ftx'].includes(f.id)){livePosSubmit(f);return}
 if(LIVE&&['fas','fmv','fns','fcl'].includes(f.id)){liveCashSubmit(f);return}
 if(LIVE&&['fcr','fcp'].includes(f.id)){liveCreditSubmit(f);return}
 if(LIVE&&['fl','frv','fx','fxa','frf','fliveappr'].includes(f.id)){liveFixSubmit(f,approvalSource?.action||'');return}
-if(LIVE&&['fr','fw'].includes(f.id)){liveStoreSubmit(f);return}
+if(LIVE&&['fr','fw','fstockrule','fpr'].includes(f.id)){liveStoreSubmit(f);return}
 if(LIVE&&LIVE_PENDING_FORMS.includes(f.id)){livePending();return}
 if(f.id==='fask'){const v=String($('#askv')?.value??'').trim();if(!v)return toast('Valeur obligatoire.');const cb=askCb;askCb=null;close();if(cb)cb(v);return}
 if(f.id==='faccess'){if(!managementUser(me))return;const u=USERS.find(x=>x.id===f.dataset.v);if(!u)return;if(!canEditAccess(u))return toast('Modification non autorisée : propres droits, ou profil Direction/Admin réservé à la Direction.');const mods={},caps={},base=ROLES[u.role],reason=$('#accessReason').value.trim();if(!reason)return toast('Motif obligatoire.');for(const m of ALL){if(['team','overview'].includes(m))continue;const value=!!$('#access_mod_'+m)?.checked;if(value!==base.mods.includes(m))mods[m]=value}for(const c of Object.keys(CAPS)){const value=!!$('#access_cap_'+c)?.checked;if(value!==base.caps.includes(c))caps[c]=value}if(!managementUser(u)&&!ALL.some(m=>!['team','overview'].includes(m)&&(mods[m]??base.mods.includes(m))))return toast('Conserver au moins un module pour cet employé.');const all=accessStore(),prev=all[u.id]||{},before=accessSummary(prev),current=effectiveRole(u).caps,pending=me.role==='direction'?[]:SENSITIVE_CAPS.filter(c=>caps[c]===true&&!current.includes(c));for(const c of pending){if(prev.caps&&Object.hasOwn(prev.caps,c))caps[c]=prev.caps[c];else delete caps[c]}all[u.id]={mods,caps,by:me.name,at:new Date().toISOString(),reason};if(!localWrite(USER_ACCESS_KEY,all))return toast('Enregistrement impossible.');audit('Permissions individuelles modifiées',u.name,reason+' · Avant : '+before+' → Après : '+accessSummary(all[u.id]));if(pending.length){refreshAuth();const q={id:'AUT-'+String(authSeq++).padStart(4,'0')+'-'+uidPart().slice(0,8),uid:me.id,name:me.name,role:ROLE().n,label:'Accès sensible',cap:'approve',mod:null,key:'access:'+u.id,detail:u.name+' · '+pending.map(c=>CAPS[c]).join(', ')+' · '+reason,time:hm(),deviceId:DEVICE_ID,deviceName:registry()[DEVICE_ID]?.name||defaultDeviceName,sessionId:currentSession?.id||null,status:'pending',accessPlan:{target:u.id,caps:pending,reason}};AUTH_REQUESTS.unshift(q);saveAuth();audit('Autorisation demandée',q.id,q.label+' · '+q.detail);badge()}close();render();toast('Accès de '+esc(u.name)+' enregistrés.'+(pending.length?' Droits sensibles envoyés à la Direction pour validation : '+esc(pending.map(c=>CAPS[c]).join(', '))+'.':''));return}
@@ -1884,7 +1884,7 @@ liveSetPin:v=>{const u=liveStaff?.find(x=>x.id===v);if(!u||u.id===liveAdmin?.id)
    Le panier reste sur le poste jusqu'à l'envoi. Les actions pas encore branchées n'enregistrent rien. */
 const LIVE_SERVER_KEYS=['C','A','T','P','CLOSED','PAYLOG','CASH','CL','INV','R','MOV','DED','WASTE','VOID_REVIEW','PREP','PRODLOG','TPEND','TLOG','RECV','PRQ','PO','REQ'];
 const LIVE_PENDING_ACTS=['take','proom','pmssync','trval','trrej','newrecv','transform','newpr'];
-const LIVE_PENDING_FORMS=['fnr','frc','fpr','fpq','fstockrule','ftr','ftrr','ftrs'];
+const LIVE_PENDING_FORMS=['fnr','frc','fpq','ftr','ftrr','ftrs'];
 let liveBranchId=null,liveUserPerms=[],livePollTimer=null,liveBusy=false;
 const liveRid=()=>(globalThis.crypto?.randomUUID?.()||uidPart()+'-'+uidPart()+'-'+Date.now().toString(36));
 const livePending=()=>toast('Cette action n’est pas encore reliée au serveur : rien n’a été enregistré.');
@@ -2015,6 +2015,11 @@ async function liveStoreDo(path,body,ok){try{const r=await livePos(path,{method:
 async function liveStoreSubmit(f){
  if(f.id==='fr'){const src=IB[$('#ri').value],quantity=Number($('#rq').value),to=$('#rf').value;if(!src||!Number.isFinite(quantity)||quantity<=0||src.loc===to)return toast('Article, quantité ou destination invalide.');
   f.dataset.rid=f.dataset.rid||liveRid();return liveStoreDo('/stock/requests',{clientRequestId:f.dataset.rid,ingredientId:src.sku||src.id,fromPlace:src.loc,toPlace:to,quantity},r=>`Demande <b>${esc(r.no)}</b> envoyée pour approbation`)}
+ if(f.id==='fstockrule'){const id=f.dataset.v,type=$('#ruleType').value,reason=$('#ruleReason').value.trim(),lines=[];for(let i=0;$('#rk'+i);i++){const k=$('#rk'+i).value,q=Number($('#rv'+i).value);if(k||q){if(!IB[k]||!Number.isFinite(q)||q<=0)return toast('Ingrédient ou quantité invalide.');lines.push([IB[k].sku||IB[k].id,q])}}
+  if(!PB[id]||!reason||type==='recipe'&&!lines.length||type==='direct'&&lines.length!==1)return toast('Règle incomplète.');
+  return liveStoreDo('/stock/rules/'+encodeURIComponent(id),{type,lines:type==='none'?[]:lines,reason},`Règle de stock de <b>${esc(PB[id].n)}</b> enregistrée`)}
+ if(f.id==='fpr'){const p=PREP.find(x=>x.id===f.dataset.v),quantity=Number($('#prq').value),expiry=$('#prexp').value;if(!p||!Number.isFinite(quantity)||quantity<=0)return toast('Quantité produite invalide.');if(!expiry)return toast('Date d’expiration requise.');
+  f.dataset.rid=f.dataset.rid||liveRid();return liveStoreDo('/stock/production',{clientRequestId:f.dataset.rid,ingredientId:p.id,quantity,expiry},r=>`${esc(r.no)} · ${quantity} ${esc(p.u)} de ${esc(p.n)} enregistrés`)}
  if(f.id==='fw'){const it=IB[$('#wi').value],quantity=Number($('#wq').value),reason=$('#ww').value;if(!it||!Number.isFinite(quantity)||quantity<=0)return toast('Quantité invalide.');
   f.dataset.rid=f.dataset.rid||liveRid();return liveStoreDo('/stock/waste',{clientRequestId:f.dataset.rid,ingredientId:it.sku||it.id,place:it.loc,quantity,reason},'Perte enregistrée')}}
 let liveCountRid=null;
@@ -2042,16 +2047,18 @@ function liveStockApply(s){INV.splice(0,INV.length,...s.items);for(const k of Ob
  for(const k of Object.keys(R))delete R[k];for(const [pid,l] of Object.entries(s.recipes||{})){const ok=l.filter(([i])=>IB[i]);if(ok.length)R[pid]=ok}
  STOCK_PLACES.splice(0,STOCK_PLACES.length,...s.places,...(INV.some(i=>i.loc==='Non placé')?['Non placé']:[]));
  MOV.splice(0,MOV.length,...s.movements);DED.splice(0,DED.length,...s.deductions);
- for(const a of [PREP,PRODLOG,TRANS,TPEND,TLOG,RECV,PO,PRQ,SUP])a.splice(0,a.length);
+ for(const a of [TRANS,TPEND,TLOG,RECV,PO,PRQ,SUP])a.splice(0,a.length);
+ PREP.splice(0,PREP.length,...(s.preparations||[]).filter(p=>IB[p.id]&&p.ing.every(([i])=>IB[i])));PRODLOG.splice(0,PRODLOG.length,...(s.prodlog||[]));
+ for(const [id,t] of Object.entries(s.rules||{}))if(PB[id])PB[id].stockRule=t;
  REQ.splice(0,REQ.length,...(s.requests||[]));WASTE.splice(0,WASTE.length,...(s.waste||[]));VOID_REVIEW.splice(0,VOID_REVIEW.length,...(s.voidReview||[]));
  for(const n of s.notices||[])if(!liveSeenNotice.has(n.id)&&!NOTIF.some(x=>x.nid===n.id)){liveSeenNotice.add(n.id);if(n.kind==='quality'){notify(['store','direction','floor','chef'],`<b>Contrôler le lot</b> · ${esc(n.product)} renvoyé pour qualité (CMD-${n.no}) · vérifier le reste du stock`);NOTIF[0].nid=n.id}}
  liveStockAt=Date.now()}
 async function liveStockLoad(){try{liveStockApply(await livePos('/stock'))}catch(e){if(!liveStockAt)toast('Stock non chargé : '+esc(e.message))}}
 {const orig=liveLoad;liveLoad=async(...a)=>{await orig(...a);if(!liveStockAt||/^#(inventory|recipes|production|foodcost)/.test(location.hash))await liveStockLoad()}}
 for(const v of ['inventory','recipes','production','foodcost','procurement','suppliers']){const orig=V[v];V[v]=(...a)=>{if(LIVE&&Date.now()-liveStockAt>15000){liveStockAt=Date.now();liveStockLoad().then(()=>render())}
- if(LIVE&&v==='recipes'&&!R[recSel]){const f=P.find(p=>R[p.id]);if(!f)return`<div class="hd"><div><h1>Fiches techniques</h1><p>Aucune fiche technique enregistrée.</p></div></div><div class="card"><p class="mock">Les fiches se saisissent dans NodeDR (Stock → Recettes) en attendant l'écran Cormier (étape 4c).</p></div>`;recSel=f.id}
- if(LIVE&&v==='foodcost'){const tot=DED.reduce((x,d)=>x+d.v,0);return`<div class="hd"><div><h1>Food cost</h1><p>Coût théorique des ingrédients déduits par les ventes (${DED.length} lignes)</p></div></div><div class="card">${can('cost')?`<b style="font-size:22px">${fmt(tot)}</b><p class="mock">Food cost théorique et réel par département (ventes nettes, inventaires, pertes) : étape 4c.</p>`:'<p class="mock">Coûts masqués pour votre rôle.</p>'}</div>`}
- if(LIVE&&v==='production'&&!PREP.length)return orig(...a).replace(/Production du jour : NaN % du plan/,'Production du jour').replace(/<div class="card"><h3>Repas du personnel et courtoisies<\/h3>[\s\S]*?Données fictives\.<\/p><\/div>/,'<div class="card"><h3>Repas du personnel et courtoisies</h3><p class="mock">Repas du personnel et courtoisies comptés à part dans le food cost réel : étape 4c.</p></div>');
+ if(LIVE&&v==='recipes'&&!R[recSel]){const f=P.find(p=>R[p.id]);if(!f)return`<div class="hd"><div><h1>Fiches techniques</h1><p>Aucune fiche technique enregistrée.</p></div></div><div class="card"><p class="mock">Ajoutez une règle de stock depuis Menu et prix (bouton de chaque article).</p></div>`;recSel=f.id}
+ if(LIVE&&v==='foodcost'){const tot=DED.reduce((x,d)=>x+d.v,0);return`<div class="hd"><div><h1>Food cost</h1><p>Coût théorique des ingrédients déduits par les ventes (${DED.length} lignes)</p></div></div><div class="card">${can('cost')?`<b style="font-size:22px">${fmt(tot)}</b><p class="mock">Food cost théorique et réel par département (ventes nettes, inventaires, pertes) : étape 4d.</p>`:'<p class="mock">Coûts masqués pour votre rôle.</p>'}</div>`}
+ if(LIVE&&v==='production')return orig(...a).replace(/Production du jour : (NaN|Infinity) % du plan/,'Production du jour').replace(/Production du jour : NaN % du plan/,'Production du jour').replace(/<div class="card"><h3>Repas du personnel et courtoisies<\/h3>[\s\S]*?Données fictives\.<\/p><\/div>/,'<div class="card"><h3>Repas du personnel et courtoisies</h3><p class="mock">Repas du personnel et courtoisies comptés à part dans le food cost réel : étape 4d.</p></div>');
  return orig(...a)}}
 if(LIVE){liveClear();const l=document.querySelector('.demo-label');if(l)l.textContent='V15.7'}
 restoreDemoState();applyTicketVoidEvents();LIVE?liveBoot():showLogin();
