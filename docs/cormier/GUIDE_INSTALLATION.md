@@ -74,11 +74,22 @@ Générer une chaîne aléatoire : `openssl rand -hex 32` (Git Bash ou macOS).
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.cormier.yml up -d --build
 ```
-- Première fois : 10 à 20 minutes (construction des images).
+- Première fois : 10 à 40 minutes selon la connexion (téléchargement d'environ 1 200 paquets). Si ça coupe, relancer la même commande : les paquets déjà téléchargés sont gardés en cache. Sur une connexion très instable, construire un service à la fois : `… build backend`, puis `… build web`, puis `… up -d`.
 - Toujours utiliser **les deux fichiers** : `docker-compose.cormier.yml` empêche le bouton « Mettre à jour » de remplacer Cormier par la version NodeDR d'origine.
-- Ouvrir http://localhost:1995 → créer le compte propriétaire (données fictives).
 
-Vérifier l'état : `docker compose -f docker-compose.yml -f docker-compose.cormier.yml ps` (les 3 services `postgres`, `backend`, `web` doivent être `running`/`healthy`).
+Raccourci conseillé (une fois ; sur Mac `~/.zshrc`, sur Linux `~/.bashrc`) :
+```bash
+echo "alias rms='docker compose -f docker-compose.yml -f docker-compose.cormier.yml'" >> ~/.zshrc && source ~/.zshrc
+```
+Vérifier l'état : `rms ps` (les 3 conteneurs `cormier-rms-postgres`, `cormier-rms-backend`, `cormier-rms-web` doivent être `running`/`healthy`).
+
+### B3 bis. Données de test (poste d'essai uniquement)
+```bash
+deploy/cormier/seed-dev.sh
+```
+Demande un mot de passe (10 caractères min.) et un PIN de test ; crée le catalogue de la maquette, 7 clients fictifs et 10 profils (`admin@cormier.local`, `marie.jean@cormier.local`, …). Jamais au serveur Cormier en production.
+
+Puis http://localhost:1995 → « Connexion administrateur » (`admin@cormier.local`) → « Enregistrer ce poste » → « Codes PIN du personnel » si besoin → « Se déconnecter » → choisir un profil et taper son PIN.
 
 ### B4. Tester une PR avant de la valider
 ```bash

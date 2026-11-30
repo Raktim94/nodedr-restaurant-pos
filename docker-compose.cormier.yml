@@ -14,14 +14,19 @@
 name: cormier-rms
 
 services:
+  postgres:
+    container_name: cormier-rms-postgres
+
   backend:
     image: cormier-rms-backend:${CORMIER_VERSION:-dev}
+    container_name: cormier-rms-backend
     pull_policy: build
     environment:
       UPDATER_URL: ""
 
   web:
     image: cormier-rms-web:${CORMIER_VERSION:-dev}
+    container_name: cormier-rms-web
     pull_policy: build
 
   updater:
