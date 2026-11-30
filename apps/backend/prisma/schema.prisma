@@ -4000,6 +4000,11 @@ model CormierCustomerProfile {
   idDocType   String?
   idDocNumber String? // full number, shown masked unless customers.view_pii
   creditLimit Decimal  @default(0) @db.Decimal(12, 2)
+  creditStatus       String?   // Actif | Suspendu (null: no credit account)
+  creditTerms        Int? // days to pay
+  creditResponsible  String?
+  creditOpenedById   String?
+  creditOpenedAt     DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -4081,6 +4086,7 @@ model CormierPayment {
   @@map("cormier_payments")
   cashSessionId   String?
   cashSession     CormierCashSession? @relation(fields: [cashSessionId], references: [id], onDelete: SetNull)
+  accountId       String? // customer account charged (Crédit, Compte prépayé)
 }
 
 model CormierExchangeRate {
@@ -4133,4 +4139,30 @@ model CormierCashMovement {
 
   @@index([sessionId])
   @@map("cormier_cash_movements")
+}
+
+// Cormier RMS — credit / prepaid account ledger (étape 3b). Balance = charges
+// - payments, in HTG; a prepaid account carries a negative balance (credit).
+model CormierAccountEntry {
+  id              String   @id @default(cuid())
+  branchId        String
+  customerId      String
+  kind            String // charge | pay
+  amountHtg       Decimal  @db.Decimal(14, 2)
+  method          String?
+  currency        String?
+  amount          Decimal? @db.Decimal(14, 2)
+  rate            Decimal? @db.Decimal(12, 4)
+  ref             String
+  orderId         String?
+  paymentId       String?
+  cashSessionId   String?
+  clientRequestId String
+  byId            String
+  createdAt       DateTime @default(now())
+
+  @@unique([branchId, clientRequestId])
+  @@index([branchId, customerId, createdAt])
+  @@index([cashSessionId])
+  @@map("cormier_account_entries")
 }

@@ -15,6 +15,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { OrdersService } from '../orders/orders.service';
 import { CormierBillingService } from './cormier-billing.service';
 import { CormierCashService } from './cormier-cash.service';
+import { CormierCreditService } from './cormier-credit.service';
 import { CustomerLockService } from './customer-lock.service';
 import { ficheTotals } from './cormier-pos.totals';
 
@@ -87,35 +88,46 @@ export class CormierPosService {
     private readonly lock: CustomerLockService,
     private readonly billing: CormierBillingService,
     private readonly cash: CormierCashService,
+    private readonly credit: CormierCreditService,
   ) {}
 
   async bootstrap(user: SessionUser, branchId: string) {
-    const [items, zones, customers, orders, held, usd, closed, register] =
-      await Promise.all([
-        this.prisma.menuItem.findMany({
-          where: { branchId, isActive: true },
-          include: { category: true, station: true, cormierMeta: true },
-          orderBy: [{ category: { sortOrder: 'asc' } }, { sortOrder: 'asc' }],
-        }),
-        this.prisma.serviceZone.findMany({
-          where: { branchId, isActive: true },
-          orderBy: { sortOrder: 'asc' },
-        }),
-        this.prisma.customer.findMany({
-          where: { branchId, cormierProfile: { isNot: null } },
-          include: { cormierProfile: true },
-          orderBy: { createdAt: 'asc' },
-          take: 2000,
-        }),
-        this.openOrders(branchId),
-        this.prisma.cormierRound.findMany({
-          where: { branchId, hold: true, orderId: null },
-          orderBy: { number: 'asc' },
-        }),
-        this.billing.usdRate(branchId),
-        this.closedToday(branchId),
-        this.cash.view(branchId),
-      ]);
+    const [
+      items,
+      zones,
+      customers,
+      orders,
+      held,
+      usd,
+      closed,
+      register,
+      credit,
+    ] = await Promise.all([
+      this.prisma.menuItem.findMany({
+        where: { branchId, isActive: true },
+        include: { category: true, station: true, cormierMeta: true },
+        orderBy: [{ category: { sortOrder: 'asc' } }, { sortOrder: 'asc' }],
+      }),
+      this.prisma.serviceZone.findMany({
+        where: { branchId, isActive: true },
+        orderBy: { sortOrder: 'asc' },
+      }),
+      this.prisma.customer.findMany({
+        where: { branchId, cormierProfile: { isNot: null } },
+        include: { cormierProfile: true },
+        orderBy: { createdAt: 'asc' },
+        take: 2000,
+      }),
+      this.openOrders(branchId),
+      this.prisma.cormierRound.findMany({
+        where: { branchId, hold: true, orderId: null },
+        orderBy: { number: 'asc' },
+      }),
+      this.billing.usdRate(branchId),
+      this.closedToday(branchId),
+      this.cash.view(branchId),
+      this.credit.view(branchId),
+    ]);
 
     const userIds = new Set<string>();
     orders.forEach((o) =>
@@ -259,7 +271,8 @@ export class CormierPosService {
             : null,
           idMasked: !seeFull,
           limit: Number(p.creditLimit),
-          bal: 0,
+          bal: credit.accounts[c.id]?.bal ?? 0,
+          ...(credit.accounts[c.id] ? { cr: credit.accounts[c.id].cr } : {}),
         };
       }),
       accounts,
@@ -267,6 +280,7 @@ export class CormierPosService {
       closed,
       cash: register.cash,
       paylog: register.paylog,
+      ledger: credit.ledger,
     };
   }
 

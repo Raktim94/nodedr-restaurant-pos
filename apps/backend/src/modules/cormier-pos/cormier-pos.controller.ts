@@ -9,6 +9,12 @@ import {
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
+  accountPaymentSchema,
+  creditAccountSchema,
+  creditStatusSchema,
+  type AccountPaymentDto,
+  type CreditAccountDto,
+  type CreditStatusDto,
   cashCloseSchema,
   cashMoveSchema,
   cashOpenSchema,
@@ -39,6 +45,7 @@ import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { BranchAccessService } from '../../common/services/branch-access.service';
 import { CormierBillingService } from './cormier-billing.service';
 import { CormierCashService } from './cormier-cash.service';
+import { CormierCreditService } from './cormier-credit.service';
 import { CormierPosService } from './cormier-pos.service';
 
 // Cormier RMS — POS of the V15.7 interface (étape 2).
@@ -49,6 +56,7 @@ export class CormierPosController {
     private readonly pos: CormierPosService,
     private readonly billing: CormierBillingService,
     private readonly cash: CormierCashService,
+    private readonly credit: CormierCreditService,
     private readonly branchAccess: BranchAccessService,
   ) {}
 
@@ -239,5 +247,42 @@ export class CormierPosController {
   ) {
     await this.branchAccess.assertAccess(u.restaurantId, branchId);
     return this.cash.close(u, branchId, body);
+  }
+
+  // --- Comptes de crédit (étape 3b) ---
+
+  @Auth('credit.manage')
+  @Post('accounts')
+  async openAccount(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body(new ZodValidationPipe(creditAccountSchema)) body: CreditAccountDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.credit.create(u, branchId, body);
+  }
+
+  @Auth('credit.manage')
+  @Post('accounts/:id/status')
+  async accountStatus(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(creditStatusSchema)) body: CreditStatusDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.credit.setStatus(u, branchId, id, body.status);
+  }
+
+  @Auth()
+  @Post('accounts/:id/payments')
+  async accountPayment(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(accountPaymentSchema)) body: AccountPaymentDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.credit.collect(u, branchId, id, body);
   }
 }

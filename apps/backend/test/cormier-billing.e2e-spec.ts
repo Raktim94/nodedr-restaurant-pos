@@ -452,4 +452,199 @@ run('Cormier: encaissement (e2e)', () => {
         .expect(201);
     });
   });
+
+  describe('comptes de crédit (étape 3b)', () => {
+    let company: string;
+    let prepaid: string;
+    const fiche = async (name: string, qty = 1) => {
+      const id = (
+        await waiter
+          .post(`/api/v1/cormier/pos/customers${q}`)
+          .send({ name })
+          .expect(201)
+      ).body.id;
+      await waiter
+        .post(`/api/v1/cormier/pos/customers/${id}/rounds${q}`)
+        .send({ clientRequestId: rid(), items: [{ pid: items[0].id, q: qty }] })
+        .expect(201);
+      return id as string;
+    };
+    const due = async (id: string) =>
+      (await owner.get(`/api/v1/cormier/pos/bootstrap${q}`).expect(200)).body
+        .accounts[id].tt.due as number;
+    const pay = (a: typeof owner, id: string, lines: object[]) =>
+      a
+        .post(`/api/v1/cormier/pos/customers/${id}/payments${q}`)
+        .send({ clientRequestId: rid(), lines });
+    const acct = async (id: string) =>
+      (
+        await owner.get(`/api/v1/cormier/pos/bootstrap${q}`).expect(200)
+      ).body.customers.find((c: { id: string }) => c.id === id);
+
+    it('opening an account needs credit.manage', async () => {
+      const body = {
+        name: `Delta ${tag}`,
+        type: 'entreprise',
+        limit: 3000,
+        terms: 30,
+        responsible: 'Comptabilité Delta',
+      };
+      await cashier
+        .post(`/api/v1/cormier/pos/accounts${q}`)
+        .send(body)
+        .expect(403);
+      const r = await owner
+        .post(`/api/v1/cormier/pos/accounts${q}`)
+        .send(body)
+        .expect(201);
+      company = r.body.id;
+      expect(r.body.code).toMatch(/^CO-\d{4}$/);
+      expect(await acct(company)).toMatchObject({
+        type: 'entreprise',
+        limit: 3000,
+        bal: 0,
+        cr: { terms: 30, st: 'Actif' },
+      });
+    });
+
+    it('puts a fiche on a company account (TEST 10); the ledger shows the charge', async () => {
+      const c = await fiche(`Invité Delta ${tag}`);
+      const d = await due(c);
+      const r = await pay(cashier, c, [
+        { method: 'Crédit', currency: 'HTG', amount: d, accountId: company },
+      ]).expect(201);
+      expect(r.body.closed).toBe(true);
+      expect((await acct(company)).bal).toBe(d);
+      const boot = (
+        await owner.get(`/api/v1/cormier/pos/bootstrap${q}`).expect(200)
+      ).body;
+      expect(
+        boot.ledger.filter(
+          (e: { acct: string; k: string }) =>
+            e.acct === company && e.k === 'charge',
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('over the limit: refused for a cashier, allowed with credit.manage', async () => {
+      const c = await fiche(`Gros ${tag}`, 20);
+      const d = await due(c);
+      const r = await pay(cashier, c, [
+        { method: 'Crédit', currency: 'HTG', amount: d, accountId: company },
+      ]).expect(403);
+      expect(JSON.stringify(r.body)).toContain('CREDIT_LIMIT');
+      await pay(owner, c, [
+        { method: 'Crédit', currency: 'HTG', amount: d, accountId: company },
+      ]).expect(201);
+    });
+
+    it('a suspended account refuses every charge', async () => {
+      await cashier
+        .post(`/api/v1/cormier/pos/accounts/${company}/status${q}`)
+        .send({ status: 'Suspendu' })
+        .expect(403);
+      await owner
+        .post(`/api/v1/cormier/pos/accounts/${company}/status${q}`)
+        .send({ status: 'Suspendu' })
+        .expect(201);
+      const c = await fiche(`Suspendu ${tag}`);
+      const r = await pay(owner, c, [
+        { method: 'Crédit', currency: 'HTG', amount: 1, accountId: company },
+      ]).expect(403);
+      expect(JSON.stringify(r.body)).toContain('CREDIT_SUSPENDED');
+      await owner
+        .post(`/api/v1/cormier/pos/accounts/${company}/status${q}`)
+        .send({ status: 'Actif' })
+        .expect(201);
+    });
+
+    it('prepaid: deposit, spend within the balance, refuse beyond', async () => {
+      prepaid = (
+        await owner
+          .post(`/api/v1/cormier/pos/accounts${q}`)
+          .send({
+            name: `Mariage ${tag}`,
+            type: 'prepaid',
+            limit: 0,
+            terms: 0,
+            responsible: 'Mme Joseph',
+          })
+          .expect(201)
+      ).body.id;
+      const key = rid();
+      await cashier
+        .post(`/api/v1/cormier/pos/accounts/${prepaid}/payments${q}`)
+        .send({
+          clientRequestId: key,
+          method: 'Virement',
+          amount: 500,
+          reference: 'Acompte BNC',
+        })
+        .expect(201);
+      const again = await cashier
+        .post(`/api/v1/cormier/pos/accounts/${prepaid}/payments${q}`)
+        .send({
+          clientRequestId: key,
+          method: 'Virement',
+          amount: 500,
+          reference: 'Acompte BNC',
+        })
+        .expect(201);
+      expect(again.body).toMatchObject({ duplicate: true, bal: -500 });
+      // The prepaid customer's own fiche.
+      await waiter
+        .post(`/api/v1/cormier/pos/customers/${prepaid}/rounds${q}`)
+        .send({ clientRequestId: rid(), items: [{ pid: items[0].id, q: 20 }] })
+        .expect(201);
+      const r = await pay(cashier, prepaid, [
+        { method: 'Compte prépayé', currency: 'HTG', amount: 600 },
+      ]).expect(400);
+      expect(JSON.stringify(r.body)).toContain('PREPAID_INSUFFICIENT');
+      await pay(cashier, prepaid, [
+        { method: 'Compte prépayé', currency: 'HTG', amount: 400 },
+      ]).expect(201);
+      expect((await acct(prepaid)).bal).toBe(-100);
+    });
+
+    it('cash received on an account goes into the open register', async () => {
+      await cashier
+        .post(`/api/v1/cormier/pos/accounts/${company}/payments${q}`)
+        .send({
+          clientRequestId: rid(),
+          method: 'Cash HTG',
+          amount: 100,
+          reference: 'Reçu 12',
+        })
+        .expect(409);
+      await owner
+        .post(`/api/v1/cormier/pos/cash/open${q}`)
+        .send({ cashierId, floatHtg: 1000, floatUsd: 0 })
+        .expect(201);
+      const before = (
+        await cashier.get(`/api/v1/cormier/pos/cash${q}`).expect(200)
+      ).body.x.expected.HTG;
+      const bal = (await acct(company)).bal;
+      await cashier
+        .post(`/api/v1/cormier/pos/accounts/${company}/payments${q}`)
+        .send({
+          clientRequestId: rid(),
+          method: 'Cash HTG',
+          amount: 100,
+          reference: 'Reçu 12',
+        })
+        .expect(201);
+      expect(
+        (await cashier.get(`/api/v1/cormier/pos/cash${q}`).expect(200)).body.x
+          .expected.HTG,
+      ).toBe(before + 100);
+      expect((await acct(company)).bal).toBe(r2(bal - 100));
+      const exp = (
+        await cashier.get(`/api/v1/cormier/pos/cash${q}`).expect(200)
+      ).body.x.expected;
+      await cashier
+        .post(`/api/v1/cormier/pos/cash/close${q}`)
+        .send({ countedHtg: exp.HTG, countedUsd: exp.USD })
+        .expect(201);
+    });
+  });
 });

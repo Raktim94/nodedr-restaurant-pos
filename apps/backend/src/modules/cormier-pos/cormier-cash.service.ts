@@ -63,6 +63,13 @@ export class CormierCashService {
       if ((m.kind === 'in' || m.kind === 'out') && m.currency && m.amount)
         cash[m.currency as 'HTG' | 'USD'] +=
           (m.kind === 'in' ? 1 : -1) * Number(m.amount);
+    // Payments received on credit accounts (créances, prepaid deposits) in this session.
+    const collected = await db.cormierAccountEntry.findMany({
+      where: { cashSessionId: sessionId, kind: 'pay' },
+    });
+    for (const e of collected)
+      if (e.method && CASH_METHODS.includes(e.method) && e.currency)
+        cash[e.currency as 'HTG' | 'USD'] += Number(e.amount ?? e.amountHtg);
     const byMethod: Record<
       string,
       { cur: string; amt: number; htg: number; n: number }
@@ -74,6 +81,18 @@ export class CormierCashService {
       row.htg = round2(row.htg + Number(p.amountHtg));
       row.n += 1;
     }
+    for (const e of collected) {
+      const k = `Créance · ${e.method}|${e.currency ?? 'HTG'}`;
+      const row = (byMethod[k] ??= {
+        cur: e.currency ?? 'HTG',
+        amt: 0,
+        htg: 0,
+        n: 0,
+      });
+      row.amt = round2(row.amt + Number(e.amount ?? e.amountHtg));
+      row.htg = round2(row.htg + Number(e.amountHtg));
+      row.n += 1;
+    }
     return {
       expected: { HTG: round2(cash.HTG), USD: round2(cash.USD) },
       byMethod: Object.entries(byMethod).map(([k, v]) => ({
@@ -81,6 +100,9 @@ export class CormierCashService {
         ...v,
       })),
       salesHtg: round2(s.payments.reduce((x, p) => x + Number(p.amountHtg), 0)),
+      collectedHtg: round2(
+        collected.reduce((x, e) => x + Number(e.amountHtg), 0),
+      ),
     };
   }
 
@@ -284,8 +306,31 @@ export class CormierCashService {
         },
       }),
     ]);
+    const collected = await this.prisma.cormierAccountEntry.findMany({
+      where: { cashSessionId: s.id, kind: 'pay' },
+      orderBy: { createdAt: 'asc' },
+    });
+    const acctNames = new Map(
+      (
+        await this.prisma.customer.findMany({
+          where: {
+            id: { in: [...new Set(collected.map((e) => e.customerId))] },
+          },
+          select: { id: true, name: true },
+        })
+      ).map((c) => [c.id, c.name ?? '']),
+    );
     const payers = await this.prisma.user.findMany({
-      where: { id: { in: [...new Set(payments.map((p) => p.createdById))] } },
+      where: {
+        id: {
+          in: [
+            ...new Set([
+              ...payments.map((p) => p.createdById),
+              ...collected.map((e) => e.byId),
+            ]),
+          ],
+        },
+      },
       select: { id: true, name: true },
     });
     const name = new Map([...users, ...payers].map((u) => [u.id, u.name]));
@@ -307,15 +352,27 @@ export class CormierCashService {
             by: name.get(m.byId) ?? '',
           })),
       },
-      paylog: payments.map((p) => ({
-        t: hm(p.createdAt),
-        c: p.order.customer?.name ?? p.order.guestName ?? '',
-        m: p.method,
-        cur: p.currency,
-        amt: Number(p.amount),
-        htg: Number(p.amountHtg),
-        by: name.get(p.createdById) ?? '',
-      })),
+      paylog: [
+        ...payments.map((p) => ({
+          t: hm(p.createdAt),
+          c: p.order.customer?.name ?? p.order.guestName ?? '',
+          m: p.method,
+          cur: p.currency,
+          amt: Number(p.amount),
+          htg: Number(p.amountHtg),
+          by: name.get(p.createdById) ?? '',
+        })),
+        ...collected.map((e) => ({
+          t: hm(e.createdAt),
+          c: acctNames.get(e.customerId) ?? '',
+          m: e.method ?? '',
+          cur: e.currency ?? 'HTG',
+          amt: Number(e.amount ?? e.amountHtg),
+          htg: Number(e.amountHtg),
+          by: name.get(e.byId) ?? '',
+          ref: `Créance · ${e.ref}`,
+        })),
+      ],
     };
   }
 }

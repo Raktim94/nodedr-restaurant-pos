@@ -23,6 +23,7 @@ import {
   round2,
 } from './cormier-pos.totals';
 import { CormierCashService } from './cormier-cash.service';
+import { CormierCreditService } from './cormier-credit.service';
 import { CustomerLockService } from './customer-lock.service';
 
 const CASH_METHODS = new Set(['Cash HTG', 'Cash USD']);
@@ -37,7 +38,10 @@ const NODEDR_METHOD: Record<string, PaymentMethod> = {
   NatCash: 'WALLET',
   Chèque: 'OTHER',
   Virement: 'BANK_TRANSFER',
+  Crédit: 'OTHER',
+  'Compte prépayé': 'OTHER',
 };
+const ACCOUNT_METHODS = new Set(['Crédit', 'Compte prépayé']);
 
 type Tx = Prisma.TransactionClient;
 
@@ -55,6 +59,7 @@ export class CormierBillingService {
     private readonly audit: AuditService,
     private readonly lock: CustomerLockService,
     private readonly cash: CormierCashService,
+    private readonly credit: CormierCreditService,
   ) {}
 
   async usdRate(branchId: string, db: Tx | PrismaService = this.prisma) {
@@ -347,7 +352,15 @@ export class CormierBillingService {
                 `${l.method} is not taken in ${l.currency}`,
               );
             const r = l.currency === 'USD' ? rate : 1;
-            return { ...l, rate: r, htg: round2(l.amount * r) };
+            const accountId =
+              l.method === 'Compte prépayé'
+                ? (l.accountId ?? customerId)
+                : l.method === 'Crédit'
+                  ? l.accountId
+                  : undefined;
+            if (l.method === 'Crédit' && !accountId)
+              throw new BadRequestException('Choose the account to charge');
+            return { ...l, accountId, rate: r, htg: round2(l.amount * r) };
           });
           const got = round2(lines.reduce((x, l) => x + l.htg, 0));
           const nonCash = round2(
@@ -393,6 +406,7 @@ export class CormierBillingService {
                 clientRequestId: `${dto.clientRequestId}:${i}`,
                 createdById: user.id,
                 cashSessionId,
+                accountId: l.accountId ?? null,
               })),
               ...(change > CORMIER_SETTLED_EPSILON
                 ? [
@@ -413,6 +427,18 @@ export class CormierBillingService {
                 : []),
             ],
           });
+
+          // Credit / prepaid lines: charge the account (checks status and limit).
+          for (const [i, l] of lines.entries())
+            if (l.accountId && ACCOUNT_METHODS.has(l.method))
+              await this.credit.charge(tx, user, branchId, {
+                accountId: l.accountId,
+                amountHtg: l.htg,
+                prepaid: l.method === 'Compte prépayé',
+                orderId: order.id,
+                ref: `Fiche ${order.orderNumber}${l.accountId !== customerId ? ` · ${order.guestName ?? ''}` : ''}`,
+                clientRequestId: `${dto.clientRequestId}:${i}:acct`,
+              });
 
           const after = await this.openOrder(tx, branchId, customerId);
           const tt = this.totalsOf(after);

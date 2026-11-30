@@ -47,6 +47,10 @@ Les commandes renvoient `serviceZone` (`id`, `name`, …) dans la liste des comm
 | GET | `/api/v1/cormier/pos/cash` | `bills.print` | Rapport X : attendu HTG/USD, totaux par mode |
 | POST | `/api/v1/cormier/pos/cash/open` | `cash.manage` | `{cashierId, floatHtg, floatUsd}` : ouvre ou réassigne |
 | POST | `/api/v1/cormier/pos/cash/move` | `bills.print` + caissier assigné ou `cash.manage` | `{kind: in|out|nosale, currency?, amount?, reason}` |
+| POST | `/api/v1/cormier/pos/accounts` | `credit.manage` | `{name, phone?, type, limit, terms, responsible, taxId?}` : ouvre un compte de crédit ou prépayé |
+| POST | `/api/v1/cormier/pos/accounts/:id/status` | `credit.manage` | `{status: Actif|Suspendu}` |
+| POST | `/api/v1/cormier/pos/accounts/:id/payments` | `bills.print` ou `credit.manage` | `{clientRequestId, method, currency, amount, reference}` : créance ou acompte ; espèces → caisse ouverte |
+| — | paiement de fiche | | lignes `Crédit` (`accountId` obligatoire) et `Compte prépayé` (compte du client) dans `/customers/:id/payments` |
 | POST | `/api/v1/cormier/pos/cash/close` | `bills.print` + caissier assigné ou `cash.manage` | `{countedHtg, countedUsd, reason?}` → rapport Z ; écart : motif + `cash.manage` |
 
 ## Endpoints Cormier prévus

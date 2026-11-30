@@ -4,6 +4,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le changelog 
 
 ## [Non publié]
 ### Ajouté
+- 30/11/2026 — **Étape 3b : comptes de crédit et prépayés** : ouverture et suspension (`credit.manage`), mise sur compte entreprise/personnel/JBS/employé avec plafond et blocage à 30 jours, compte prépayé (acompte puis consommation), encaissement des créances (espèces dans la caisse), relevé du serveur ; TCA JBS au cas par cas (D-018). Tests : e2e crédit 6/6 (`cormier-billing` 19/19), pont `test-live5`.
 - 30/11/2026 — **Étape 3a : caisse** : ouverture/assignation (`cash.manage`), fonds et comptage HTG/USD, entrées/sorties et tiroir avec motif, rapport X, fermeture Z avec écart motivé et validé ; espèces refusées caisse fermée. Tests : e2e caisse 4/4 (dans `cormier-billing`, 13/13), pont `test-live4`.
 - 29/11/2026 — **Versions** : workflow GitHub « Cormier release » (images sur tag `cormier-vX.Y.Z`), `docker-compose.release.yml`, script `deploy/cormier/cormier-version.sh` (installer avec sauvegarde préalable, revenir en arrière, export/import clé USB), guide section E (D-016).
 - 29/11/2026 — **Interface V15.7, étape 2d : encaissement** : paiements HTG/USD au taux figé, mixtes et partiels, rendu en HTG, remise (plafond 20 % sans responsable), retrait TCA/service avec motif et justificatif (`tax.exempt`), changement de zone, facture `F-RMS-####` et clôture par le serveur (commande NodeDR payée, stock déduit une fois), taux USD historisé. Tests : e2e `cormier-billing` 9/9, pont `test-live3`.
