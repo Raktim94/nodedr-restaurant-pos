@@ -232,7 +232,8 @@
 - **Paiement fournisseur** (`accounting.manage`) : virement, chèque, espèces (trésorerie), MonCash ; partiel possible, jamais au-delà du reste ; **hors caisse du POS** (aucun mouvement de tiroir). Dette fournisseur = factures non soldées.
 - Écran : le comptable voit Fournisseurs (réceptions à facturer, factures à payer) ; module ajouté au rôle Comptable de la maquette.
 - Idempotence : clé `clientRequestId` sur demande, cotation, bon, facture et paiement ; numérotation sous verrou.
-- Statut : PROPOSÉE.
+- Validé par Ricardo le 30/11/2026 : seuil de rapprochement 0,5 % (min. 1 HTG) conservé ; `purchase.approve` réservé à la Direction et à l'Administrateur ; le comptable voit Fournisseurs.
+- Statut : VALIDÉE.
 
 ## Décisions en attente
 - Intégrations : version ASI PMS + documentation API ; QuickBooks Online ou Desktop.
