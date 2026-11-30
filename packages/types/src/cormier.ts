@@ -364,6 +364,63 @@ export const receptionSchema = z.object({
 });
 export type ReceptionDto = z.infer<typeof receptionSchema>;
 
+// --- Étape 4f-2 : achats (D-027) ---
+const rid = z.string().trim().min(8).max(100);
+export const purchaseRequestCreateSchema = z.object({
+  clientRequestId: rid,
+  department: z.string().trim().min(1).max(60),
+  priority: z.enum(["Normale", "Haute", "Urgente"]),
+  budget: z.number().min(0).max(100_000_000).optional(),
+  notes: z.string().trim().max(300).optional(),
+  lines: z
+    .array(z.object({ ingredientId: z.string().min(1).max(60), quantity: z.number().positive().max(1_000_000) }))
+    .min(1)
+    .max(40),
+});
+export type PurchaseRequestCreateDto = z.infer<typeof purchaseRequestCreateSchema>;
+export const purchaseRequestDecisionSchema = z.object({
+  decision: z.enum(["approve", "reject"]),
+  reason: z.string().trim().min(2).max(200).optional(),
+});
+export type PurchaseRequestDecisionDto = z.infer<typeof purchaseRequestDecisionSchema>;
+export const quotationCreateSchema = z.object({
+  clientRequestId: rid,
+  supplierId: z.string().min(1).max(60),
+  leadDays: z.number().int().min(0).max(365),
+  terms: z.string().trim().max(60).optional(),
+  prices: z
+    .array(z.object({ ingredientId: z.string().min(1).max(60), unitPrice: z.number().min(0).max(100_000_000) }))
+    .min(1)
+    .max(40),
+});
+export type QuotationCreateDto = z.infer<typeof quotationCreateSchema>;
+export const purchaseOrderFromRequestSchema = z.object({
+  clientRequestId: rid,
+  quotationId: z.string().min(1).max(60).optional(),
+  supplierId: z.string().min(1).max(60).optional(),
+  prices: z
+    .array(z.object({ ingredientId: z.string().min(1).max(60), unitPrice: z.number().min(0).max(100_000_000) }))
+    .max(40)
+    .optional(),
+  expectedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
+export type PurchaseOrderFromRequestDto = z.infer<typeof purchaseOrderFromRequestSchema>;
+export const cormierSupplierInvoiceSchema = z.object({
+  clientRequestId: rid,
+  invoiceNo: z.string().trim().min(1).max(60),
+  invoiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  amount: z.number().positive().max(1_000_000_000),
+});
+export type CormierSupplierInvoiceDto = z.infer<typeof cormierSupplierInvoiceSchema>;
+export const cormierSupplierPaymentSchema = z.object({
+  clientRequestId: rid,
+  amount: z.number().positive().max(1_000_000_000),
+  method: z.enum(["Virement", "Chèque", "Espèces (trésorerie)", "MonCash"]),
+  reference: z.string().trim().max(60).optional(),
+});
+export type CormierSupplierPaymentDto = z.infer<typeof cormierSupplierPaymentSchema>;
+
 export const approvalRequestSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("void"),

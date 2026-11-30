@@ -64,8 +64,8 @@ const toasts=()=>nodes.get('#toasts')?.innerHTML||'';
  // Envoi : alerte de stock affichée, le service n'est pas bloqué.
  d.setSel('k1');d.A.k1.cart=[['m1',1,'']];await d.ACT.send();await tick();
  assert.ok(toasts().includes('Stock à vérifier')&&toasts().includes('Poulet frais'));
- // Écritures de stock pas encore reliées.
- const n=calls.length;d.ACT.newrecv();d.ACT.newpr?.();await tick();
- assert.equal(calls.length,n,'aucune écriture de stock envoyée');assert.ok(toasts().includes('pas encore'));
+ // Actions encore non reliées (PMS) : refusées sans appel.
+ const n=calls.length;d.ACT.pmssync?.();await tick();
+ assert.equal(calls.length,n,'aucun appel envoyé');assert.ok(toasts().includes('pas encore'));
  console.log('PASS étape 4a : stock, mouvements, déductions et fiches du serveur ; alerte à l’envoi ; écritures de stock non reliées');
 })().catch(e=>{console.error(e);process.exit(1)});

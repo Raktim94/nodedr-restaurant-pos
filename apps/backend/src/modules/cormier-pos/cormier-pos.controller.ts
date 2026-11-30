@@ -10,6 +10,18 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import {
   approvalDecisionSchema,
+  cormierSupplierInvoiceSchema,
+  cormierSupplierPaymentSchema,
+  purchaseOrderFromRequestSchema,
+  purchaseRequestCreateSchema,
+  purchaseRequestDecisionSchema,
+  quotationCreateSchema,
+  type CormierSupplierInvoiceDto,
+  type CormierSupplierPaymentDto,
+  type PurchaseOrderFromRequestDto,
+  type PurchaseRequestCreateDto,
+  type PurchaseRequestDecisionDto,
+  type QuotationCreateDto,
   receptionSchema,
   type ReceptionDto,
   transformRejectSchema,
@@ -91,6 +103,7 @@ import {
 } from './cormier-foodcost.service';
 import { CormierTransformService } from './cormier-transform.service';
 import { CormierPurchasingService } from './cormier-purchasing.service';
+import { CormierProcurementService } from './cormier-procurement.service';
 import { CormierVoidService } from './cormier-void.service';
 import { CormierPosService } from './cormier-pos.service';
 
@@ -110,6 +123,7 @@ export class CormierPosController {
     private readonly foodCostSvc: CormierFoodCostService,
     private readonly transform: CormierTransformService,
     private readonly purchasing: CormierPurchasingService,
+    private readonly procurement: CormierProcurementService,
     private readonly branchAccess: BranchAccessService,
   ) {}
 
@@ -128,7 +142,85 @@ export class CormierPosController {
       ...(await this.production.view(branchId, stock.cost)),
       ...(await this.transform.view(branchId)),
       ...(await this.purchasing.view(branchId, stock.cost)),
+      ...(await this.procurement.view(branchId, stock.cost)),
     };
+  }
+
+  // --- étape 4f-2 : achats (D-027) ---
+  @Auth()
+  @Post('purchasing/requests')
+  async purchaseRequest(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body(new ZodValidationPipe(purchaseRequestCreateSchema))
+    dto: PurchaseRequestCreateDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.procurement.createRequest(u, branchId, dto);
+  }
+
+  @Auth()
+  @Post('purchasing/requests/:id/decision')
+  async purchaseDecision(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(purchaseRequestDecisionSchema))
+    dto: PurchaseRequestDecisionDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.procurement.decide(u, branchId, id, dto);
+  }
+
+  @Auth()
+  @Post('purchasing/requests/:id/quotes')
+  async purchaseQuote(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(quotationCreateSchema)) dto: QuotationCreateDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.procurement.addQuote(u, branchId, id, dto);
+  }
+
+  @Auth()
+  @Post('purchasing/requests/:id/order')
+  async purchaseOrder(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(purchaseOrderFromRequestSchema))
+    dto: PurchaseOrderFromRequestDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.procurement.order(u, branchId, id, dto);
+  }
+
+  @Auth()
+  @Post('purchasing/receptions/:id/invoice')
+  async supplierInvoice(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(cormierSupplierInvoiceSchema))
+    dto: CormierSupplierInvoiceDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.procurement.invoice(u, branchId, id, dto);
+  }
+
+  @Auth()
+  @Post('purchasing/invoices/:id/payments')
+  async supplierPayment(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(cormierSupplierPaymentSchema))
+    dto: CormierSupplierPaymentDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.procurement.pay(u, branchId, id, dto);
   }
 
   // --- étape 4f-1 : réceptions (D-026) ---

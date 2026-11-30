@@ -12,6 +12,7 @@ import { CormierProductionService } from './cormier-production.service';
 import { CormierFoodCostService } from './cormier-foodcost.service';
 import { CormierTransformService } from './cormier-transform.service';
 import { CormierPurchasingService } from './cormier-purchasing.service';
+import { CormierProcurementService } from './cormier-procurement.service';
 import { CormierVoidService } from './cormier-void.service';
 import { CustomerLockService } from './customer-lock.service';
 import { CormierPosController } from './cormier-pos.controller';
@@ -32,6 +33,7 @@ import { CormierPosService } from './cormier-pos.service';
     CormierFoodCostService,
     CormierTransformService,
     CormierPurchasingService,
+    CormierProcurementService,
     CustomerLockService,
     BranchAccessService,
   ],

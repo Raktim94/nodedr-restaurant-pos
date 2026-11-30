@@ -4465,3 +4465,73 @@ model CormierReception {
   @@index([branchId, createdAt])
   @@map("cormier_receptions")
 }
+
+// Cormier RMS étape 4f-2 (D-027) — purchasing on top of the NodeDR tables
+// (purchase requests, quotations, purchase orders, supplier invoices, payments).
+model CormierPurchaseRequestMeta {
+  purchaseRequestId String   @id
+  branchId          String
+  number            Int // DA-####
+  department        String
+  priority          String // Normale | Haute | Urgente
+  budget            Decimal? @db.Decimal(14, 2)
+  rejectReason      String?
+  clientRequestId   String
+  createdAt         DateTime @default(now())
+
+  @@unique([branchId, number])
+  @@unique([branchId, clientRequestId])
+  @@map("cormier_purchase_request_meta")
+}
+
+model CormierQuotationMeta {
+  quotationId       String   @id
+  branchId          String
+  purchaseRequestId String
+  leadDays          Int      @default(1)
+  terms             String?
+  clientRequestId   String
+  createdAt         DateTime @default(now())
+
+  @@unique([branchId, clientRequestId])
+  @@index([purchaseRequestId])
+  @@map("cormier_quotation_meta")
+}
+
+model CormierPurchaseOrderMeta {
+  purchaseOrderId   String   @id
+  branchId          String
+  purchaseRequestId String?
+  quotationId       String?
+  withoutQuote      Boolean  @default(false)
+  clientRequestId   String
+  createdAt         DateTime @default(now())
+
+  @@unique([branchId, clientRequestId])
+  @@map("cormier_purchase_order_meta")
+}
+
+// Supplier invoice matched against a reception (amount vs received value).
+model CormierInvoiceMatch {
+  supplierInvoiceId String   @id
+  branchId          String
+  receptionId       String   @unique
+  receivedValue     Decimal  @db.Decimal(14, 2)
+  gap               Decimal  @db.Decimal(14, 2)
+  clientRequestId   String
+  createdAt         DateTime @default(now())
+
+  @@unique([branchId, clientRequestId])
+  @@map("cormier_invoice_matches")
+}
+
+model CormierSupplierPaymentMeta {
+  supplierPaymentId String   @id
+  branchId          String
+  method            String // Virement | Chèque | Espèces (trésorerie) | MonCash
+  clientRequestId   String
+  createdAt         DateTime @default(now())
+
+  @@unique([branchId, clientRequestId])
+  @@map("cormier_supplier_payment_meta")
+}

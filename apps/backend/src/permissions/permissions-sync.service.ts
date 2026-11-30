@@ -46,6 +46,9 @@ const GRANT_WHEN_CREATED: Record<string, string[]> = {
     'INVENTORY_MANAGER',
   ],
   'stock.approve': ['RESTAURANT_MANAGER'],
+  'purchase.manage': ['RESTAURANT_MANAGER', 'INVENTORY_MANAGER'],
+  // Purchase approval stays with the direction (owner / administrator have every permission).
+  'purchase.approve': [],
 };
 
 // System roles added after the first release. Restaurants that signed up earlier never got them, so they are

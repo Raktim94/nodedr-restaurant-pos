@@ -222,6 +222,18 @@
 - Fournisseurs : catégorie, devise, conditions, délai, note (table Cormier en plus du fournisseur NodeDR) ; dette = factures non payées (4f-2) ; alerte facture échue ou écart de prix récent.
 - Statut : PROPOSÉE.
 
+## D-027 — Demandes d'achat, cotations, bons de commande, factures et paiements fournisseurs
+- Date : 30/11/2026 · Choix de Ricardo (articles + quantités ; bon sans cotation possible mais signalé ; comptable hors caisse) ; mise en œuvre proposée par Claude.
+- **Demande d'achat DA-####** (`purchase.manage`) : département, priorité, budget estimé facultatif, **lignes article + quantité** (unité de l'article). Réutilise `purchase_requests` NodeDR ; métadonnées Cormier à part.
+- **Approbation** (`purchase.approve`, jamais par le demandeur) ; rejet avec motif obligatoire. `purchase.approve` n'est donné à aucun rôle par défaut (Direction/Administrateur l'ont en tant que propriétaires) ; à attribuer explicitement.
+- **Cotations CT-####** facultatives (`purchase.manage`) : fournisseur, prix unitaire par article, délai, conditions ; comparées de la moins chère à la plus chère.
+- **Bon de commande BC-####** (`purchase.manage`) : depuis la cotation choisie, ou **sans cotation** (fournisseur + prix saisis) → bon marqué « Sans cotation » dans Achats. La demande passe « Commandée » ; un bon par demande. La réception reste celle de D-026.
+- **Facture fournisseur** (`accounting.manage`, comptable) : saisie sur une réception (une facture par réception ; numéro unique par fournisseur) ; **rapprochée** si l'écart avec la valeur reçue ≤ max(1 HTG, 0,5 %), sinon réception « Écart facture » et écart affiché. Échéance saisie ou calculée selon les conditions du fournisseur (« 15 jours », « 30 jours », comptant = jour même).
+- **Paiement fournisseur** (`accounting.manage`) : virement, chèque, espèces (trésorerie), MonCash ; partiel possible, jamais au-delà du reste ; **hors caisse du POS** (aucun mouvement de tiroir). Dette fournisseur = factures non soldées.
+- Écran : le comptable voit Fournisseurs (réceptions à facturer, factures à payer) ; module ajouté au rôle Comptable de la maquette.
+- Idempotence : clé `clientRequestId` sur demande, cotation, bon, facture et paiement ; numérotation sous verrou.
+- Statut : PROPOSÉE.
+
 ## Décisions en attente
 - Intégrations : version ASI PMS + documentation API ; QuickBooks Online ou Desktop.
 - PIN sur place en complément du centre d'approbations (D-009).

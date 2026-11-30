@@ -20,6 +20,8 @@ export const PERMISSIONS = [
   // Cormier: open / suspend credit and prepaid accounts, approve a sale over the limit.
   { key: "credit.manage", label: "Manage Credit Accounts (Cormier)", category: "Orders" },
   { key: "stock.request", label: "Request Stock from the Store, Declare Waste (Cormier)", category: "Inventory" },
+  { key: "purchase.manage", label: "Purchasing: Quotations and Purchase Orders (Cormier)", category: "Inventory" },
+  { key: "purchase.approve", label: "Approve Purchase Requests (Cormier)", category: "Inventory" },
   { key: "stock.approve", label: "Approve Store Requests, Counts and Void Losses (Cormier)", category: "Inventory" },
   { key: "refunds.process", label: "Process Refunds", category: "Orders" },
   { key: "orders.delete", label: "Delete Past Transactions (admin password)", category: "Orders" },
@@ -124,7 +126,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<StaffRole, PermissionKey[]> = {
     "inventory.manage", "reports.access", "kds.manage",
     "reservations.manage", "customers.manage", "refunds.process",
     "attendance.manage", "delivery.manage", "staff.manage", "accounting.manage", "marketing.manage", "operations.manage",
-    "menu.price", "table.session", "ratings.view", "nfc.manage", "tax.exempt", "cash.manage", "credit.manage", "stock.request", "stock.approve",
+    "menu.price", "table.session", "ratings.view", "nfc.manage", "tax.exempt", "cash.manage", "credit.manage", "stock.request", "stock.approve", "purchase.manage",
   ],
   CASHIER: [
     "table.session", "orders.create", "orders.edit", "orders.accept", "bills.print", "discounts.apply",
@@ -139,7 +141,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<StaffRole, PermissionKey[]> = {
   BARTENDER: ["orders.create", "orders.accept", "kds.manage", "menu.view", "tables.view", "stock.request"],
   DELIVERY_STAFF: ["orders.edit", "delivery.manage", "delivery.rider"],
   ACCOUNTANT: ["sales.view", "dashboard.sales.view", "reports.access", "reports.financial.view", "data.export", "accounting.manage"],
-  INVENTORY_MANAGER: ["inventory.manage", "reports.access", "stock.request"],
+  INVENTORY_MANAGER: ["inventory.manage", "reports.access", "stock.request", "purchase.manage"],
   // Runs the Stock Journal (production, transfers, waste, corrections, quality, reversals) and can see the menu,
   // but not suppliers, purchasing, recipes or other inventory settings.
   STOCK_JOURNAL_MANAGER: ["journal.manage", "menu.view"],
