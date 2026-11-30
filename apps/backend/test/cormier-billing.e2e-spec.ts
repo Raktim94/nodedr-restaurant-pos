@@ -647,4 +647,280 @@ run('Cormier: encaissement (e2e)', () => {
         .expect(201);
     });
   });
+
+  describe('annulations avec approbation (étape 3c)', () => {
+    let c: string;
+    let ownerId: string;
+    const boot = async () =>
+      (await owner.get(`/api/v1/cormier/pos/bootstrap${q}`).expect(200)).body;
+    const voidIt = (a: typeof owner, body: object) =>
+      a.post(`/api/v1/cormier/pos/void${q}`).send(body);
+
+    beforeAll(async () => {
+      ownerId = (await owner.get('/api/v1/auth/me').expect(200)).body.user.id;
+      c = (
+        await waiter
+          .post(`/api/v1/cormier/pos/customers${q}`)
+          .send({ name: `Void ${tag}` })
+          .expect(201)
+      ).body.id;
+      await waiter
+        .post(`/api/v1/cormier/pos/customers/${c}/rounds${q}`)
+        .send({
+          clientRequestId: rid(),
+          items: [
+            { pid: items[0].id, q: 3 },
+            { pid: items[1].id, q: 1 },
+          ],
+        })
+        .expect(201);
+    });
+
+    it('a sent item cannot be cancelled without a manager', async () => {
+      const line = (await boot()).accounts[c].rounds[0].items[0];
+      const r = await voidIt(waiter, {
+        target: { lineId: line.lineId, qty: 1 },
+        reason: 'Erreur de saisie',
+      }).expect(403);
+      expect(JSON.stringify(r.body)).toContain('APPROVAL_REQUIRED');
+    });
+
+    it('manager PIN on site: wrong PIN refused, right PIN voids part of a line', async () => {
+      const acc = (await boot()).accounts[c];
+      const line = acc.rounds[0].items.find(
+        (l: { pid: string }) => l.pid === items[0].id,
+      );
+      const before = acc.tt.s;
+      await voidIt(waiter, {
+        target: { lineId: line.lineId, qty: 1 },
+        reason: 'Erreur de saisie',
+        approval: { approverId: ownerId, pin: '9999' },
+      }).expect(403);
+      await voidIt(waiter, {
+        target: { lineId: line.lineId, qty: 1 },
+        reason: 'Erreur de saisie',
+        approval: { approverId: ownerId, pin: '1234' },
+      }).expect(201);
+      const after = (await boot()).accounts[c];
+      expect(after.tt.s).toBe(r2(before - items[0].p));
+      const lines = after.rounds[0].items.filter(
+        (l: { pid: string }) => l.pid === items[0].id,
+      );
+      expect(
+        lines.map((l: { q: number; void?: object }) => [l.q, !!l.void]).sort(),
+      ).toEqual([
+        [1, true],
+        [2, false],
+      ]);
+      expect(
+        lines.find((l: { void?: { why: string } }) => l.void).void.why,
+      ).toBe('Erreur de saisie');
+    });
+
+    it('remote approval: requested, approved by someone else, used once', async () => {
+      const line = (await boot()).accounts[c].rounds[0].items.find(
+        (l: { pid: string; void?: object }) => l.pid === items[1].id && !l.void,
+      );
+      const target = { lineId: line.lineId, qty: 1 };
+      const req = (
+        await waiter
+          .post(`/api/v1/cormier/pos/approvals${q}`)
+          .send({
+            action: 'void',
+            label: 'Annuler 1 article',
+            payload: { target, reason: 'Problème qualité' },
+          })
+          .expect(201)
+      ).body;
+      await waiter
+        .post(`/api/v1/cormier/pos/approvals/${req.id}/decide${q}`)
+        .send({ decision: 'approved' })
+        .expect(403);
+      // Not approved yet.
+      await voidIt(waiter, {
+        target,
+        reason: 'Problème qualité',
+        approval: { requestId: req.id },
+      }).expect(403);
+      const list = (
+        await owner.get(`/api/v1/cormier/pos/approvals${q}`).expect(200)
+      ).body;
+      expect(list.find((a: { id: string }) => a.id === req.id).status).toBe(
+        'pending',
+      );
+      await owner
+        .post(`/api/v1/cormier/pos/approvals/${req.id}/decide${q}`)
+        .send({ decision: 'approved' })
+        .expect(201);
+      // Approval for another line is refused.
+      const other = (await boot()).accounts[c].rounds[0].items.find(
+        (l: { pid: string; void?: object }) => l.pid === items[0].id && !l.void,
+      );
+      await voidIt(waiter, {
+        target: { lineId: other.lineId, qty: 1 },
+        reason: 'Problème qualité',
+        approval: { requestId: req.id },
+      }).expect(403);
+      await voidIt(waiter, {
+        target,
+        reason: 'Problème qualité',
+        approval: { requestId: req.id },
+      }).expect(201);
+      await voidIt(waiter, {
+        target,
+        reason: 'Problème qualité',
+        approval: { requestId: req.id },
+      }).expect(404);
+    });
+
+    it('an item the kitchen had started is recorded as a loss; the ticket shows Annulé', async () => {
+      const b = await boot();
+      const t = b.tickets.find(
+        (x: { cid: string; status: string }) =>
+          x.cid === c && x.status !== 'Cancelled',
+      );
+      await owner
+        .post(`/api/v1/cormier/pos/tickets/${t.id}/status${q}`)
+        .send({ status: 'Accepted' })
+        .expect(201);
+      await owner
+        .post(`/api/v1/cormier/pos/tickets/${t.id}/status${q}`)
+        .send({ status: 'Preparing' })
+        .expect(201);
+      await voidIt(owner, {
+        ticketId: undefined,
+        target: { ticketId: t.id },
+        reason: "Client a changé d'avis",
+      }).expect(201);
+      const v = await prisma.cormierVoid.findFirst({
+        where: { orderItemId: { in: t.items.map((x: string[]) => x[5]) } },
+        orderBy: { createdAt: 'desc' },
+      });
+      expect(v).toMatchObject({
+        loss: true,
+        kitchenStatus: 'PREPARING',
+        approvalMode: 'self',
+      });
+      expect(
+        (await boot()).tickets.find((x: { id: string }) => x.id === t.id)
+          .status,
+      ).toBe('Cancelled');
+    });
+
+    it('a held round is removed without approval', async () => {
+      const r = await waiter
+        .post(`/api/v1/cormier/pos/customers/${c}/rounds${q}`)
+        .send({
+          clientRequestId: rid(),
+          hold: true,
+          items: [{ pid: items[0].id, q: 1 }],
+        })
+        .expect(201);
+      await waiter
+        .post(`/api/v1/cormier/pos/rounds/${r.body.id}/drop${q}`)
+        .expect(201);
+      expect(
+        (await boot()).accounts[c].rounds.some(
+          (x: { no: number }) => x.no === r.body.no,
+        ),
+      ).toBe(false);
+    });
+  });
+
+  describe('transfert entre clients (étape 3c)', () => {
+    const boot = async () =>
+      (await owner.get(`/api/v1/cormier/pos/bootstrap${q}`).expect(200)).body;
+    const newCust = async (name: string, send = true) => {
+      const id = (
+        await waiter
+          .post(`/api/v1/cormier/pos/customers${q}`)
+          .send({ name })
+          .expect(201)
+      ).body.id as string;
+      if (send)
+        await waiter
+          .post(`/api/v1/cormier/pos/customers/${id}/rounds${q}`)
+          .send({
+            clientRequestId: rid(),
+            items: [
+              { pid: items[0].id, q: 2 },
+              { pid: items[1].id, q: 1 },
+            ],
+          })
+          .expect(201);
+      return id;
+    };
+    const xfer = (a: typeof owner, body: object) =>
+      a.post(`/api/v1/cormier/pos/transfer${q}`).send(body);
+
+    it('moves a whole fiche sent to the wrong customer (no payment: no approval)', async () => {
+      const wrong = await newCust(`Erreur ${tag}`);
+      const right = await newCust(`Bon ${tag}`, false);
+      const before = (await boot()).accounts[wrong].tt.tot;
+      await xfer(waiter, { from: wrong, to: right }).expect(201);
+      const b = await boot();
+      expect(b.accounts[wrong]).toBeUndefined();
+      expect(b.accounts[right].tt.tot).toBe(before);
+      expect(
+        b.tickets.filter((t: { cid: string }) => t.cid === right).length,
+      ).toBeGreaterThan(0);
+    });
+
+    it('merges into an open fiche, and moves single lines', async () => {
+      const a = await newCust(`Fusion A ${tag}`);
+      const b2 = await newCust(`Fusion B ${tag}`);
+      const lone = await newCust(`Seul ${tag}`, false);
+      const b0 = await boot();
+      const line = b0.accounts[a].rounds[0].items[0].lineId;
+      await xfer(waiter, { from: a, to: lone, lines: [line] }).expect(400);
+      await xfer(waiter, { from: a, to: b2, lines: [line] }).expect(201);
+      let b = await boot();
+      expect(
+        b.accounts[b2].rounds
+          .flatMap((r: { items: { lineId: string }[] }) => r.items)
+          .some((l: { lineId: string }) => l.lineId === line),
+      ).toBe(true);
+      expect(
+        b.accounts[a].rounds
+          .flatMap((r: { items: { lineId: string }[] }) => r.items)
+          .some((l: { lineId: string }) => l.lineId === line),
+      ).toBe(false);
+      const total = r2(b.accounts[a].tt.s + b.accounts[b2].tt.s);
+      await xfer(waiter, { from: a, to: b2 }).expect(201);
+      b = await boot();
+      expect(b.accounts[a]).toBeUndefined();
+      expect(b.accounts[b2].tt.s).toBe(total);
+    });
+
+    it('with a payment on the fiche a manager approves, and the payment follows', async () => {
+      const a = await newCust(`Payé ${tag}`);
+      const to = await newCust(`Dest ${tag}`, false);
+      const ownerId = (await owner.get('/api/v1/auth/me').expect(200)).body.user
+        .id;
+      await cashier
+        .post(`/api/v1/cormier/pos/customers/${a}/payments${q}`)
+        .send({
+          clientRequestId: rid(),
+          lines: [
+            {
+              method: 'MonCash',
+              currency: 'HTG',
+              amount: 50,
+              reference: 'MC-9',
+            },
+          ],
+        })
+        .expect(201);
+      const r = await xfer(waiter, { from: a, to }).expect(403);
+      expect(JSON.stringify(r.body)).toContain('APPROVAL_REQUIRED');
+      await xfer(waiter, {
+        from: a,
+        to,
+        approval: { approverId: ownerId, pin: '1234' },
+      }).expect(201);
+      const acc = (await boot()).accounts[to];
+      expect(acc.tt.paid).toBe(50);
+      expect(acc.pays[0]).toMatchObject({ m: 'MonCash', htg: 50 });
+    });
+  });
 });

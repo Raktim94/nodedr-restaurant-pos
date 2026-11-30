@@ -22,6 +22,7 @@ Schéma : `apps/backend/prisma/schema.prisma` (PostgreSQL 16, Prisma 6, 132 mod�
 | `20261129230000_cormier_billing` | `cormier_order_billing` (remise, retrait TCA/service, pourboire, n° de facture unique par établissement, clôture), `cormier_payments` (mode, devise, montant d'origine, taux figé, équivalent HTG, clé d'idempotence unique), `cormier_exchange_rates` (historique des taux) (D-015). |
 | `20261130010000_cormier_cash` | `cormier_cash_sessions` (une seule ouverte par caisse : index unique partiel), `cormier_cash_movements`, colonne `cormier_payments.cashSessionId` (D-017). |
 | `20261130030000_cormier_credit` | `cormier_account_entries` (grand livre des comptes, clé d'idempotence unique) ; colonnes crédit sur `cormier_customer_profiles` (statut, conditions, responsable, ouvert par/le) ; `cormier_payments.accountId` (D-018). |
+| `20261130050000_cormier_voids` | `cormier_approvals` (demandes à distance : action, cible hachée, statut, décideur) et `cormier_voids` (ligne, quantité, motif, statut cuisine, perte, demandeur, approbateur, mode) (D-019). |
 
 Données de développement : `CORMIER_SEED_PASSWORD=… [CORMIER_SEED_PIN=…] pnpm --filter backend prisma:seed:cormier` (catalogue de la maquette, 7 clients fictifs, 10 profils ; refusé si `NODE_ENV=production`).
 

@@ -4166,3 +4166,47 @@ model CormierAccountEntry {
   @@index([cashSessionId])
   @@map("cormier_account_entries")
 }
+
+// Cormier RMS — manager approval asked from another device (étape 3c). Valid
+// 15 minutes once approved, used once, for exactly the action it describes.
+model CormierApproval {
+  id            String    @id @default(cuid())
+  branchId      String
+  action        String // void | merge | move | refund
+  label         String
+  targetKey     String // hash of the action's target, checked when used
+  payload       Json
+  requestedById String
+  status        String    @default("pending") // pending | approved | rejected | used | expired
+  decidedById   String?
+  decidedAt     DateTime?
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([branchId, status, createdAt])
+  @@map("cormier_approvals")
+}
+
+// Cormier RMS — an item cancelled after it was sent (void), with its reason,
+// who approved it and whether the food is a loss (Food Cost, étape 5).
+model CormierVoid {
+  id            String   @id @default(cuid())
+  branchId      String
+  orderId       String
+  orderItemId   String
+  menuItemId    String
+  quantity      Int
+  unitPrice     Decimal  @db.Decimal(12, 2)
+  reason        String
+  comment       String?
+  kitchenStatus String
+  loss          Boolean
+  requestedById String
+  approvedById  String
+  approvalMode  String // pin | remote | self
+  createdAt     DateTime @default(now())
+
+  @@index([branchId, createdAt])
+  @@index([orderId])
+  @@map("cormier_voids")
+}

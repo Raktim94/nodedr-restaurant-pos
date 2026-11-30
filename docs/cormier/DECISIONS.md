@@ -141,6 +141,14 @@
 - Compte chambre (ASI PMS) : toujours bloqué (F-070).
 - Statut : PROPOSÉE (sauf la règle JBS, VALIDÉE).
 
+## D-019 — Annulations approuvées et transferts entre clients
+- Date : 30/11/2026 · Proposée par Claude (comportement de la maquette V15.7), à valider par Ricardo ; transfert demandé par Ricardo (« changer ou transférer la commande à un autre client en cas d'erreur »).
+- **Approbation** : un détenteur de `orders.cancel` valide, soit avec son PIN sur le même appareil, soit depuis son appareil (demande valable 15 minutes, utilisable une seule fois, pour exactement la même action ; on ne s'approuve pas soi-même). Un responsable connecté agit sans demande.
+- **Annulation (void)** : panier et commande en Hold = libre ; article envoyé = approbation + motif de la liste. La ligne reste sur la fiche, barrée avec son motif ; le ticket de cuisine passe « Annulé » quand toutes ses lignes le sont. Perte enregistrée si la cuisine avait commencé (en préparation, prêt, servi) ou si le motif confirme un produit jeté, sauf motif « conservé / réaffecté » (valorisation au module stock, étape 5).
+- **Facture clôturée** : jamais modifiée ; remboursement / avoir (étape suivante).
+- **Transfert** : toute la fiche vers un autre client (sa fiche, ou elle devient la sienne) ou des lignes vers un client qui a déjà une fiche. Sans paiement sur l'une des deux fiches : libre ; avec un paiement : approbation. Les paiements et tickets suivent une fiche entière ; une remise ou exonération de la fiche source n'est pas reprise.
+- Statut : PROPOSÉE.
+
 ## Décisions en attente
 - Intégrations : version ASI PMS + documentation API ; QuickBooks Online ou Desktop.
 - PIN sur place en complément du centre d'approbations (D-009).
