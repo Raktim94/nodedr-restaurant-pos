@@ -38,6 +38,16 @@ const STATIONS: Record<string, string> = {
   bar: 'Bar',
   grill: 'Grill',
 };
+const STOCK_PLACES = [
+  'Store central',
+  'Cuisine principale',
+  'Cuisine petit-déj.',
+  'Bar',
+  'Grill',
+  'Plage',
+  'Cour de réception',
+  'En transit',
+];
 const ZONES = ['Plage', 'Terrasse', 'Restaurant', 'Bar', 'Chambre'];
 const STAFF: [string, string, (typeof STAFF_ROLES)[number]][] = [
   ['marie.jean', 'Marie Jean', 'WAITER'],
@@ -244,6 +254,100 @@ async function main() {
     });
   }
 
+  // Étape 4a: demo stock of the V15.7 interface (places, items, recipes).
+  // Created once; a re-run never overwrites counted quantities.
+  const stockData = JSON.parse(
+    readFileSync(join(__dirname, 'cormier', 'stock.json'), 'utf8'),
+  ) as {
+    items: {
+      id: string;
+      n: string;
+      u: string;
+      stock: number;
+      min: number;
+      cost: number;
+      loc: string;
+      prepared: boolean;
+    }[];
+    recipes: Record<string, [string, number][]>;
+  };
+  const admin = await prisma.user.findFirstOrThrow({
+    where: { restaurantId: R, email: 'admin@cormier.local' },
+  });
+  const placeId = new Map<string, string>();
+  for (const [i, name] of STOCK_PLACES.entries()) {
+    const l = await prisma.stockLocation.upsert({
+      where: { branchId_name: { branchId: B, name } },
+      update: {},
+      create: { branchId: B, name, sortOrder: i },
+    });
+    placeId.set(name, l.id);
+  }
+  const UNIT: Record<string, 'KG' | 'L' | 'PIECE'> = {
+    kg: 'KG',
+    L: 'L',
+    u: 'PIECE',
+    botte: 'PIECE',
+  };
+  for (const it of stockData.items) {
+    const id = `${B}-ing-${it.id}`;
+    if (await prisma.ingredient.findUnique({ where: { id } })) continue;
+    await prisma.$transaction(async (tx) => {
+      await tx.ingredient.create({
+        data: {
+          id,
+          branchId: B,
+          name: it.n,
+          unit: UNIT[it.u] ?? 'PIECE',
+          kind: it.prepared ? 'PREPARED' : 'PURCHASED',
+          reorderLevel: it.min,
+          currentStock: it.stock,
+          costPerUnit: it.cost,
+          storageLocation: it.loc,
+        },
+      });
+      await tx.stockMovement.create({
+        data: {
+          branchId: B,
+          ingredientId: id,
+          type: 'OPENING',
+          quantity: it.stock,
+          note: 'Stock initial (données de démonstration)',
+          locationId: placeId.get(it.loc) ?? null,
+          createdById: admin.id,
+        },
+      });
+      if (placeId.has(it.loc))
+        await tx.stockLevel.create({
+          data: {
+            ingredientId: id,
+            locationId: placeId.get(it.loc)!,
+            quantity: it.stock,
+          },
+        });
+    });
+  }
+  for (const [pid, lines] of Object.entries(stockData.recipes)) {
+    const menuItemId = `${B}-${pid}`;
+    if (!(await prisma.menuItem.findUnique({ where: { id: menuItemId } })))
+      continue;
+    await prisma.menuItem.update({
+      where: { id: menuItemId },
+      data: { inventoryTracking: 'RECIPE' },
+    });
+    for (const [ing, q] of lines)
+      await prisma.recipeIngredient.upsert({
+        where: {
+          menuItemId_ingredientId: {
+            menuItemId,
+            ingredientId: `${B}-ing-${ing}`,
+          },
+        },
+        update: { quantity: q },
+        create: { menuItemId, ingredientId: `${B}-ing-${ing}`, quantity: q },
+      });
+  }
+
   for (const c of CUSTOMERS) {
     const exists = await prisma.cormierCustomerProfile.findUnique({
       where: { branchId_code: { branchId: B, code: c.code } },
@@ -294,7 +398,7 @@ async function main() {
     });
   }
   console.log(
-    `Cormier dev data ready: ${catalog.items.length} items, ${CUSTOMERS.length} customers, ${STAFF.length} staff (${pin ? 'with' : 'without'} PIN).`,
+    `Cormier dev data ready: ${catalog.items.length} items, ${stockData.items.length} stock items, ${CUSTOMERS.length} customers, ${STAFF.length} staff (${pin ? 'with' : 'without'} PIN).`,
   );
 }
 

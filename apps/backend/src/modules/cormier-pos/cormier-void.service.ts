@@ -20,6 +20,7 @@ import type {
 import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CormierCashService } from './cormier-cash.service';
+import { CormierStockService } from './cormier-stock.service';
 import { round2 } from './cormier-pos.totals';
 import { CustomerLockService } from './customer-lock.service';
 
@@ -57,6 +58,7 @@ export class CormierVoidService {
     private readonly audit: AuditService,
     private readonly lock: CustomerLockService,
     private readonly cash: CormierCashService,
+    private readonly stockSvc: CormierStockService,
   ) {}
 
   // --- approvals ---
@@ -341,6 +343,15 @@ export class CormierVoidService {
               data: { status: 'CANCELLED' },
             });
           }
+          // Not started in the kitchen: the ingredients go back to their place (D-021).
+          if (!STARTED.has(kitchenStatus))
+            await this.stockSvc.returnLine(
+              tx,
+              user.id,
+              branchId,
+              fresh.id,
+              qty,
+            );
           await tx.cormierVoid.create({
             data: {
               branchId,

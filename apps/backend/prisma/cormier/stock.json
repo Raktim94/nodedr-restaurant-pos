@@ -1,0 +1,698 @@
+{
+ "items": [
+  {
+   "id": "i1",
+   "sku": null,
+   "n": "Poulet (cuisse)",
+   "u": "kg",
+   "stock": 38.5,
+   "min": 15,
+   "cost": 310,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i2",
+   "sku": null,
+   "n": "Riz long grain",
+   "u": "kg",
+   "stock": 62,
+   "min": 25,
+   "cost": 95,
+   "loc": "Store central",
+   "prepared": false
+  },
+  {
+   "id": "i3",
+   "sku": null,
+   "n": "Huile végétale",
+   "u": "L",
+   "stock": 14,
+   "min": 10,
+   "cost": 240,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i4",
+   "sku": null,
+   "n": "Épices et marinade",
+   "u": "kg",
+   "stock": 3.2,
+   "min": 2,
+   "cost": 600,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i5",
+   "sku": null,
+   "n": "Porc (épaule)",
+   "u": "kg",
+   "stock": 11,
+   "min": 12,
+   "cost": 420,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i6",
+   "sku": null,
+   "n": "Lambi nettoyé",
+   "u": "kg",
+   "stock": 7.5,
+   "min": 5,
+   "cost": 1150,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i7",
+   "sku": null,
+   "n": "Poisson entier",
+   "u": "kg",
+   "stock": 21,
+   "min": 10,
+   "cost": 520,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i8",
+   "sku": null,
+   "n": "Langouste",
+   "u": "kg",
+   "stock": 0,
+   "min": 4,
+   "cost": 1650,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i9",
+   "sku": null,
+   "n": "Banane plantain",
+   "u": "u",
+   "stock": 140,
+   "min": 60,
+   "cost": 25,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i10",
+   "sku": null,
+   "n": "Prestige 33 cl",
+   "u": "u",
+   "stock": 96,
+   "min": 72,
+   "cost": 115,
+   "loc": "Bar",
+   "prepared": false
+  },
+  {
+   "id": "i11",
+   "sku": null,
+   "n": "Barbancourt 5 étoiles 75 cl",
+   "u": "u",
+   "stock": 9,
+   "min": 6,
+   "cost": 2450,
+   "loc": "Bar",
+   "prepared": false
+  },
+  {
+   "id": "i12",
+   "sku": null,
+   "n": "Menthe fraîche",
+   "u": "botte",
+   "stock": 6,
+   "min": 8,
+   "cost": 60,
+   "loc": "Bar",
+   "prepared": false
+  },
+  {
+   "id": "i13",
+   "sku": null,
+   "n": "Citron vert",
+   "u": "u",
+   "stock": 85,
+   "min": 50,
+   "cost": 8,
+   "loc": "Bar",
+   "prepared": false
+  },
+  {
+   "id": "i14",
+   "sku": null,
+   "n": "Fruit de la passion",
+   "u": "kg",
+   "stock": 4,
+   "min": 3,
+   "cost": 180,
+   "loc": "Bar",
+   "prepared": false
+  },
+  {
+   "id": "i15",
+   "sku": null,
+   "n": "Eau 50 cl",
+   "u": "u",
+   "stock": 210,
+   "min": 100,
+   "cost": 35,
+   "loc": "Bar",
+   "prepared": false
+  },
+  {
+   "id": "i16",
+   "sku": null,
+   "n": "Œufs",
+   "u": "u",
+   "stock": 150,
+   "min": 90,
+   "cost": 14,
+   "loc": "Cuisine petit-déj.",
+   "prepared": false
+  },
+  {
+   "id": "i17",
+   "sku": null,
+   "n": "Pain",
+   "u": "u",
+   "stock": 40,
+   "min": 30,
+   "cost": 20,
+   "loc": "Cuisine petit-déj.",
+   "prepared": false
+  },
+  {
+   "id": "i18",
+   "sku": null,
+   "n": "Mélange brochettes",
+   "u": "kg",
+   "stock": 9,
+   "min": 6,
+   "cost": 700,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i19",
+   "sku": null,
+   "n": "Légumes de saison",
+   "u": "kg",
+   "stock": 12,
+   "min": 8,
+   "cost": 150,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i20",
+   "sku": null,
+   "n": "Filet de poisson",
+   "u": "kg",
+   "stock": 3.2,
+   "min": 2,
+   "cost": 520,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i21",
+   "sku": null,
+   "n": "Fumet (têtes, arêtes)",
+   "u": "kg",
+   "stock": 2,
+   "min": 1,
+   "cost": 180,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i22",
+   "sku": null,
+   "n": "Poulet entier",
+   "u": "kg",
+   "stock": 24,
+   "min": 10,
+   "cost": 260,
+   "loc": "Store central",
+   "prepared": false
+  },
+  {
+   "id": "i23",
+   "sku": null,
+   "n": "Ailes de poulet",
+   "u": "kg",
+   "stock": 4,
+   "min": 2,
+   "cost": 240,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i24",
+   "sku": null,
+   "n": "Carcasse (bouillon)",
+   "u": "kg",
+   "stock": 3,
+   "min": 1,
+   "cost": 60,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i25",
+   "sku": null,
+   "n": "Griot (porc en cubes)",
+   "u": "kg",
+   "stock": 6,
+   "min": 4,
+   "cost": 505,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i26",
+   "sku": null,
+   "n": "Lambi brut (en coquille)",
+   "u": "kg",
+   "stock": 18,
+   "min": 0,
+   "cost": 480,
+   "loc": "Cour de réception",
+   "prepared": false
+  },
+  {
+   "id": "i27",
+   "sku": null,
+   "n": "Cabri entier",
+   "u": "kg",
+   "stock": 14,
+   "min": 0,
+   "cost": 560,
+   "loc": "Cour de réception",
+   "prepared": false
+  },
+  {
+   "id": "i28",
+   "sku": null,
+   "n": "Cabri en morceaux",
+   "u": "kg",
+   "stock": 3,
+   "min": 4,
+   "cost": 820,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i29",
+   "sku": null,
+   "n": "Filet de bœuf brut",
+   "u": "kg",
+   "stock": 6,
+   "min": 0,
+   "cost": 1500,
+   "loc": "Store central",
+   "prepared": false
+  },
+  {
+   "id": "i30",
+   "sku": null,
+   "n": "Filet de bœuf paré",
+   "u": "kg",
+   "stock": 1.2,
+   "min": 2,
+   "cost": 1840,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i31",
+   "sku": null,
+   "n": "Chutes de bœuf (brochettes)",
+   "u": "kg",
+   "stock": 0.8,
+   "min": 0,
+   "cost": 960,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i32",
+   "sku": null,
+   "n": "Écrevisses entières",
+   "u": "kg",
+   "stock": 8,
+   "min": 0,
+   "cost": 900,
+   "loc": "Cour de réception",
+   "prepared": false
+  },
+  {
+   "id": "i33",
+   "sku": null,
+   "n": "Écrevisses décortiquées",
+   "u": "kg",
+   "stock": 0.6,
+   "min": 1.5,
+   "cost": 1800,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i34",
+   "sku": null,
+   "n": "Carapaces (bisque)",
+   "u": "kg",
+   "stock": 0.4,
+   "min": 0,
+   "cost": 300,
+   "loc": "Cuisine principale",
+   "prepared": false
+  },
+  {
+   "id": "i35",
+   "sku": null,
+   "n": "Jus de passion",
+   "u": "L",
+   "stock": 1.5,
+   "min": 3,
+   "cost": 520,
+   "loc": "Bar",
+   "prepared": false
+  },
+  {
+   "id": "i36",
+   "sku": null,
+   "n": "Jus de citron vert",
+   "u": "L",
+   "stock": 0.8,
+   "min": 1,
+   "cost": 280,
+   "loc": "Bar",
+   "prepared": false
+  },
+  {
+   "id": "pr1",
+   "sku": null,
+   "n": "Sauce créole (base)",
+   "u": "L",
+   "stock": 2.5,
+   "min": 0,
+   "cost": 69,
+   "loc": "Cuisine principale",
+   "prepared": true
+  },
+  {
+   "id": "pr2",
+   "sku": null,
+   "n": "Marinade poulet",
+   "u": "kg",
+   "stock": 6,
+   "min": 0,
+   "cost": 328,
+   "loc": "Cuisine principale",
+   "prepared": true
+  },
+  {
+   "id": "pr3",
+   "sku": null,
+   "n": "Riz djon djon cuit",
+   "u": "kg",
+   "stock": 3,
+   "min": 0,
+   "cost": 47.55,
+   "loc": "Cuisine principale",
+   "prepared": true
+  },
+  {
+   "id": "pr4",
+   "sku": null,
+   "n": "Jus de grenadia (pichet)",
+   "u": "L",
+   "stock": 1,
+   "min": 0,
+   "cost": 520,
+   "loc": "Bar",
+   "prepared": true
+  },
+  {
+   "id": "pr5",
+   "sku": null,
+   "n": "Pikliz",
+   "u": "kg",
+   "stock": 3,
+   "min": 0,
+   "cost": 120,
+   "loc": "Cuisine principale",
+   "prepared": true
+  }
+ ],
+ "recipes": {
+  "p1": [
+   [
+    "i1",
+    0.35
+   ],
+   [
+    "i2",
+    0.15
+   ],
+   [
+    "i3",
+    0.02
+   ],
+   [
+    "i4",
+    0.01
+   ]
+  ],
+  "p2": [
+   [
+    "i25",
+    0.3
+   ],
+   [
+    "i3",
+    0.05
+   ],
+   [
+    "i4",
+    0.01
+   ]
+  ],
+  "p3": [
+   [
+    "i6",
+    0.25
+   ],
+   [
+    "i3",
+    0.02
+   ],
+   [
+    "i4",
+    0.01
+   ]
+  ],
+  "p4": [
+   [
+    "i20",
+    0.5
+   ],
+   [
+    "i4",
+    0.01
+   ],
+   [
+    "i19",
+    0.05
+   ]
+  ],
+  "p5": [
+   [
+    "i8",
+    0.6
+   ],
+   [
+    "i4",
+    0.01
+   ]
+  ],
+  "p6": [
+   [
+    "i33",
+    0.3
+   ],
+   [
+    "i3",
+    0.01
+   ]
+  ],
+  "p7": [
+   [
+    "i2",
+    0.15
+   ],
+   [
+    "i3",
+    0.01
+   ]
+  ],
+  "p8": [
+   [
+    "i9",
+    2
+   ],
+   [
+    "i3",
+    0.04
+   ]
+  ],
+  "p9": [
+   [
+    "i19",
+    0.2
+   ]
+  ],
+  "p10": [
+   [
+    "i16",
+    2
+   ],
+   [
+    "i17",
+    2
+   ],
+   [
+    "i3",
+    0.01
+   ]
+  ],
+  "p11": [
+   [
+    "i16",
+    3
+   ],
+   [
+    "i17",
+    1
+   ]
+  ],
+  "p12": [
+   [
+    "i10",
+    1
+   ]
+  ],
+  "p13": [
+   [
+    "i11",
+    0.06666666666666667
+   ]
+  ],
+  "p14": [
+   [
+    "i11",
+    0.06666666666666667
+   ],
+   [
+    "i12",
+    0.15
+   ],
+   [
+    "i13",
+    1
+   ]
+  ],
+  "p15": [
+   [
+    "pr4",
+    0.25
+   ]
+  ],
+  "p16": [
+   [
+    "i15",
+    1
+   ]
+  ]
+ },
+ "preparations": [
+  {
+   "id": "pr1",
+   "n": "Sauce créole (base)",
+   "u": "L",
+   "ing": [
+    [
+     "i3",
+     0.05
+    ],
+    [
+     "i19",
+     0.3
+    ],
+    [
+     "i4",
+     0.02
+    ]
+   ]
+  },
+  {
+   "id": "pr2",
+   "n": "Marinade poulet",
+   "u": "kg",
+   "ing": [
+    [
+     "i1",
+     1
+    ],
+    [
+     "i4",
+     0.03
+    ]
+   ]
+  },
+  {
+   "id": "pr3",
+   "n": "Riz djon djon cuit",
+   "u": "kg",
+   "ing": [
+    [
+     "i2",
+     0.45
+    ],
+    [
+     "i3",
+     0.02
+    ]
+   ]
+  },
+  {
+   "id": "pr4",
+   "n": "Jus de grenadia (pichet)",
+   "u": "L",
+   "ing": [
+    [
+     "i35",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "pr5",
+   "n": "Pikliz",
+   "u": "kg",
+   "ing": [
+    [
+     "i19",
+     0.8
+    ]
+   ]
+  }
+ ]
+}

@@ -58,6 +58,7 @@ import { BranchAccessService } from '../../common/services/branch-access.service
 import { CormierBillingService } from './cormier-billing.service';
 import { CormierCashService } from './cormier-cash.service';
 import { CormierCreditService } from './cormier-credit.service';
+import { CormierStockService } from './cormier-stock.service';
 import { CormierVoidService } from './cormier-void.service';
 import { CormierPosService } from './cormier-pos.service';
 
@@ -71,8 +72,20 @@ export class CormierPosController {
     private readonly cash: CormierCashService,
     private readonly credit: CormierCreditService,
     private readonly voids: CormierVoidService,
+    private readonly stockSvc: CormierStockService,
     private readonly branchAccess: BranchAccessService,
   ) {}
+
+  // Stock, movements, sales deductions and recipe lines (étape 4a, D-021).
+  @Auth()
+  @Get('stock')
+  async stock(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.stockSvc.view(u, branchId);
+  }
 
   @Auth()
   @Get('bootstrap')

@@ -4,6 +4,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le changelog 
 
 ## [Non publié]
 ### Ajouté
+- 30/11/2026 — **Étape 4a : stock à l'envoi** : chaque tournée envoyée (ou lancée après Hold) déduit les ingrédients de sa fiche technique depuis l'emplacement de son centre de préparation ; service jamais bloqué, alerte « Stock à vérifier » ; annulation avant préparation = retour en stock ; la clôture de facture ne déduit plus (D-021). Écrans Stock, Mouvements, Déductions ventes et Fiches techniques sur données réelles (lecture) ; jeu de stock de démonstration (`prisma/cormier/stock.json`). Migration `20261130090000_cormier_stock`. Tests : e2e `cormier-stock` 6/6 (cormier 44/44), pont `test-live8`.
 - 30/11/2026 — **Étape 3d : partage, courtoisie, remboursement** : part d'addition payée comme un paiement partiel ; courtoisie sur une ligne ou une quantité (approbation, prix d'origine conservé) ; remboursement / avoir `AV-####` sur facture clôturée (approbation `refunds.process`, plafond, Cash HTG sorti de la caisse, ou avoir sur compte client) (D-020). Migration `20261130070000_cormier_refunds`. Tests : e2e cormier 38/38, pont `test-live7`.
 - 30/11/2026 — **Fiche : bloc panier vide masqué** pour laisser la place aux lignes de la fiche.
 - 30/11/2026 — **Fiche : en-tête repliable** (une ligne, ▾ pour zone / chambre / serveur) et chambre du client affichée sans ASI PMS (demande de Ricardo, choix A).

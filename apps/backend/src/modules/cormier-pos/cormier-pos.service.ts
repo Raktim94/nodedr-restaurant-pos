@@ -18,6 +18,7 @@ import { CormierCashService } from './cormier-cash.service';
 import { CormierCreditService } from './cormier-credit.service';
 import { CormierVoidService } from './cormier-void.service';
 import { CustomerLockService } from './customer-lock.service';
+import { CormierStockService, type StockAlert } from './cormier-stock.service';
 import { ficheTotals } from './cormier-pos.totals';
 
 // Station names of the Cormier seed → keys used by the V15.7 interface.
@@ -90,6 +91,7 @@ export class CormierPosService {
     private readonly billing: CormierBillingService,
     private readonly cash: CormierCashService,
     private readonly credit: CormierCreditService,
+    private readonly stockSvc: CormierStockService,
   ) {}
 
   async bootstrap(user: SessionUser, branchId: string) {
@@ -622,8 +624,9 @@ export class CormierPosService {
         });
         return { id: round.id, no: round.number, hold: true };
       }
+      let stockAlerts: StockAlert[];
       try {
-        await this.pushToOrder(
+        stockAlerts = await this.pushToOrder(
           user,
           branchId,
           customer,
@@ -635,7 +638,7 @@ export class CormierPosService {
         await this.prisma.cormierRound.delete({ where: { id: round.id } });
         throw e;
       }
-      return { id: round.id, no: round.number, hold: false };
+      return { id: round.id, no: round.number, hold: false, stockAlerts };
     });
   }
 
@@ -653,7 +656,7 @@ export class CormierPosService {
         where: { id: round.customerId },
         select: { id: true, name: true },
       });
-      await this.pushToOrder(
+      const stockAlerts = await this.pushToOrder(
         user,
         branchId,
         customer,
@@ -661,7 +664,7 @@ export class CormierPosService {
         (round.heldItems as HeldLine[] | null) ?? [],
         round.serviceZoneId,
       );
-      return { id: roundId, no: round.number, hold: false };
+      return { id: roundId, no: round.number, hold: false, stockAlerts };
     });
   }
 
@@ -777,6 +780,8 @@ export class CormierPosService {
         lines: newIds.length,
       },
     });
+    // Ingredients leave the place of each line's preparation centre now (D-021).
+    return this.stockSvc.consumeRound(user.id, branchId, round.id);
   }
 
   async setTicketStatus(

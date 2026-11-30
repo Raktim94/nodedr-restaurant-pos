@@ -156,6 +156,16 @@
 - **Remboursement** sur une facture clôturée : la facture n'est jamais modifiée ; un avoir `AV-####` est créé, motif obligatoire, approbation `refunds.process`, montant plafonné au total facturé moins les remboursements déjà faits, clé d'idempotence. Modes : Cash HTG (caisse ouverte obligatoire, sortie dans l'attendu et le rapport X), carte, MonCash, ou « Avoir client » (crédit sur le compte du client, obligatoire).
 - Statut : PROPOSÉE.
 
+## D-021 — Stock déduit à l'envoi, par emplacement, sans bloquer le service
+- Date : 30/11/2026 · Choix de Ricardo (« à l'envoi », « envoyer + alerte ») ; mise en œuvre proposée par Claude.
+- Les ingrédients d'un plat sont déduits **quand la tournée part en cuisine ou au bar** (ou au « Lancer » d'un Hold), et non plus à la clôture de la facture. La clôture ne déduit plus rien (sauf reprise d'une déduction échouée, sans doublon).
+- Ils sortent de l'**emplacement de stock qui porte le nom du centre de préparation** du plat (Cuisine principale, Cuisine petit-déj., Bar, Grill). Le total de l'article (NodeDR : `currentStock`, lots, mouvements) et la quantité de l'emplacement baissent ensemble.
+- **Le service n'est jamais bloqué** : stock insuffisant → emplacement négatif ; fiche technique ou emplacement manquant → rien n'est déduit pour ce plat. Dans les trois cas, l'envoi réussit, le serveur voit « Stock à vérifier » et l'alerte est journalisée (`cormier.stock_alert`).
+- Annulation avant préparation (Nouveau, Accepté) : les ingrédients reviennent à leur emplacement. Après le début de la préparation : rien ne revient (perte ou réaffectation, D-019). Courtoisie : le stock reste déduit (produit servi).
+- Une ligne déduite une seule fois (`cormier_stock_usage`, unique par ligne et ingrédient) : renvoi, double « Lancer » ou clôture ne déduisent jamais deux fois.
+- Coûts (coût moyen, valeur des déductions) visibles seulement avec `inventory.manage` ou `reports.financial.view`.
+- Statut : VALIDÉE (règles de Ricardo) ; détails de mise en œuvre PROPOSÉS.
+
 ## Décisions en attente
 - Intégrations : version ASI PMS + documentation API ; QuickBooks Online ou Desktop.
 - PIN sur place en complément du centre d'approbations (D-009).

@@ -20,6 +20,8 @@ export interface MovementRefs {
   wasteEntryId?: string;
   deviceId?: string;
   journalEntryId?: string;
+  // Cormier RMS: stock place the quantity left (StockMovement.locationId).
+  locationId?: string;
 }
 
 export interface StockConsumptionPortion {

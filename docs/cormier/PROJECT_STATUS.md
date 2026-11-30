@@ -27,6 +27,8 @@ Mis à jour : 29/11/2026 · Référence upstream : `77ed261` (NodeDR v1.47.0-3)
 | Parcours connexion (Chrome) | 29/11/2026 | Cloud Claude | Poste non enregistré → admin → enregistrement → PIN → profils → mauvais PIN refusé → bon PIN → caissier ; rechargement garde la session ; verrouillage |
 | Backend e2e cormier (billing, caisse, crédit, annulations, transferts, partage/courtoisie/avoir, pos, postes) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **38/38** |
 | Maquette V15.7 ponts 1 à 7 (`test:rms`) | 30/11/2026 | Cloud Claude | Tous réussis |
+| Backend e2e `cormier-stock` (TEST 14, idempotence, Hold, annulation, alertes, coûts) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **6/6** (cormier 44/44) |
+| Parcours stock (Chrome) | 30/11/2026 | Cloud Claude | Serveur : Poulet grillé ×2 + Prestige ×3 → Bar 3 u déduits, Grill négatif avec alerte ; responsable store : Stock, Déductions, Mouvements, Fiches |
 | Matériel (T27) | — | — | Non exécutés |
 
 ## Fonctionnalités

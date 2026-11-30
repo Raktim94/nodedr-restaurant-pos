@@ -6,6 +6,7 @@ import { OrdersModule } from '../orders/orders.module';
 import { CormierBillingService } from './cormier-billing.service';
 import { CormierCashService } from './cormier-cash.service';
 import { CormierCreditService } from './cormier-credit.service';
+import { CormierStockService } from './cormier-stock.service';
 import { CormierVoidService } from './cormier-void.service';
 import { CustomerLockService } from './customer-lock.service';
 import { CormierPosController } from './cormier-pos.controller';
@@ -20,6 +21,7 @@ import { CormierPosService } from './cormier-pos.service';
     CormierCashService,
     CormierCreditService,
     CormierVoidService,
+    CormierStockService,
     CustomerLockService,
     BranchAccessService,
   ],
