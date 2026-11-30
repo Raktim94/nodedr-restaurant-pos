@@ -38,6 +38,17 @@ const GRANT_WHEN_CREATED: Record<string, string[]> = {
   'tax.exempt': ['RESTAURANT_MANAGER'],
   'cash.manage': ['RESTAURANT_MANAGER'],
   'credit.manage': ['RESTAURANT_MANAGER', 'ACCOUNTANT'],
+  'stock.request': [
+    'RESTAURANT_MANAGER',
+    'CHEF',
+    'KITCHEN_STAFF',
+    'BARTENDER',
+    'INVENTORY_MANAGER',
+  ],
+  'stock.approve': ['RESTAURANT_MANAGER'],
+  'purchase.manage': ['RESTAURANT_MANAGER', 'INVENTORY_MANAGER'],
+  // Purchase approval stays with the direction (owner / administrator have every permission).
+  'purchase.approve': [],
 };
 
 // System roles added after the first release. Restaurants that signed up earlier never got them, so they are

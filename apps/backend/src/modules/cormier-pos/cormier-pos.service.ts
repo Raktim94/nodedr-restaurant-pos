@@ -18,6 +18,7 @@ import { CormierCashService } from './cormier-cash.service';
 import { CormierCreditService } from './cormier-credit.service';
 import { CormierVoidService } from './cormier-void.service';
 import { CustomerLockService } from './customer-lock.service';
+import { CormierStockService, type StockAlert } from './cormier-stock.service';
 import { ficheTotals } from './cormier-pos.totals';
 
 // Station names of the Cormier seed → keys used by the V15.7 interface.
@@ -90,6 +91,7 @@ export class CormierPosService {
     private readonly billing: CormierBillingService,
     private readonly cash: CormierCashService,
     private readonly credit: CormierCreditService,
+    private readonly stockSvc: CormierStockService,
   ) {}
 
   async bootstrap(user: SessionUser, branchId: string) {
@@ -174,6 +176,20 @@ export class CormierPosService {
     const seeFull = user.permissions.includes('customers.manage');
     const openByCustomer = new Map(orders.map((o) => [o.customerId!, o]));
 
+    const comps = new Map(
+      (
+        await this.prisma.cormierComp.findMany({
+          where: { orderId: { in: orders.map((o) => o.id) } },
+          select: {
+            orderItemId: true,
+            reason: true,
+            unitPrice: true,
+            quantity: true,
+            orderId: true,
+          },
+        })
+      ).map((c) => [c.orderItemId, c]),
+    );
     const voidWhy = new Map(
       (
         await this.prisma.cormierVoid.findMany({
@@ -187,12 +203,17 @@ export class CormierPosService {
     for (const o of orders) {
       const cid = o.customerId!;
       const rounds = [
-        ...this.roundsOf(voidWhy, o, names),
+        ...this.roundsOf(voidWhy, o, names, comps),
         ...held
           .filter((r) => r.customerId === cid)
           .map((r) => this.heldRound(r, names, prices)),
       ].sort((a, b) => a.no - b.no);
-      const tt = this.billing.totalsOf(o);
+      const tt = {
+        ...this.billing.totalsOf(o),
+        comp: [...comps.values()]
+          .filter((c) => c.orderId === o.id)
+          .reduce((x, c) => x + Number(c.unitPrice) * c.quantity, 0),
+      };
       const b = o.cormierBilling;
       accounts[cid] = {
         orderId: o.id,
@@ -314,6 +335,25 @@ export class CormierPosService {
         },
       },
     });
+    const refunds = await this.prisma.cormierRefund.findMany({
+      where: {
+        branchId,
+        invoiceNo: { in: rows.map((r) => r.invoiceNo ?? '') },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    const refundOf = new Map<
+      string,
+      { amt: number; why: string; no: string }
+    >();
+    for (const r of refunds) {
+      const cur = refundOf.get(r.invoiceNo);
+      refundOf.set(r.invoiceNo, {
+        amt: (cur?.amt ?? 0) + Number(r.amountHtg),
+        why: r.reason,
+        no: r.creditNoteNo,
+      });
+    }
     return rows.map((b) => {
       const o = b.order;
       const tt = this.billing.totalsOf({ ...o, cormierBilling: b });
@@ -338,11 +378,11 @@ export class CormierPosService {
             : null,
         tip: tt.tip,
         printed: 0,
+        ref: refundOf.get(b.invoiceNo ?? '') ?? null,
         pays: o.cormierPayments.map(payView),
         lines: o.items
           .filter((i) => i.status !== 'CANCELLED')
           .map((i) => [i.menuItemId, i.quantity, Number(i.unitPriceSnapshot)]),
-        ref: null,
       };
     });
   }
@@ -365,6 +405,10 @@ export class CormierPosService {
     voidWhy: Map<string, string>,
     o: Awaited<ReturnType<CormierPosService['openOrders']>>[number],
     names: Map<string, string>,
+    comps: Map<
+      string,
+      { reason: string; unitPrice: Prisma.Decimal }
+    > = new Map(),
   ) {
     const itemById = new Map(o.items.map((i) => [i.id, i]));
     return o.cormierRounds
@@ -387,7 +431,12 @@ export class CormierPosService {
               pid: i.menuItemId,
               q: i.quantity,
               note: i.kitchenNote ?? undefined,
-              unitPrice: Number(i.unitPriceSnapshot),
+              unitPrice: comps.has(i.id)
+                ? Number(comps.get(i.id)!.unitPrice)
+                : Number(i.unitPriceSnapshot),
+              ...(comps.has(i.id)
+                ? { comp: { why: comps.get(i.id)!.reason } }
+                : {}),
               ...(i.status === 'CANCELLED'
                 ? { void: { why: voidWhy.get(i.id) ?? 'Annulé' } }
                 : {}),
@@ -575,8 +624,9 @@ export class CormierPosService {
         });
         return { id: round.id, no: round.number, hold: true };
       }
+      let stockAlerts: StockAlert[];
       try {
-        await this.pushToOrder(
+        stockAlerts = await this.pushToOrder(
           user,
           branchId,
           customer,
@@ -588,7 +638,7 @@ export class CormierPosService {
         await this.prisma.cormierRound.delete({ where: { id: round.id } });
         throw e;
       }
-      return { id: round.id, no: round.number, hold: false };
+      return { id: round.id, no: round.number, hold: false, stockAlerts };
     });
   }
 
@@ -606,7 +656,7 @@ export class CormierPosService {
         where: { id: round.customerId },
         select: { id: true, name: true },
       });
-      await this.pushToOrder(
+      const stockAlerts = await this.pushToOrder(
         user,
         branchId,
         customer,
@@ -614,7 +664,7 @@ export class CormierPosService {
         (round.heldItems as HeldLine[] | null) ?? [],
         round.serviceZoneId,
       );
-      return { id: roundId, no: round.number, hold: false };
+      return { id: roundId, no: round.number, hold: false, stockAlerts };
     });
   }
 
@@ -730,6 +780,8 @@ export class CormierPosService {
         lines: newIds.length,
       },
     });
+    // Ingredients leave the place of each line's preparation centre now (D-021).
+    return this.stockSvc.consumeRound(user.id, branchId, round.id);
   }
 
   async setTicketStatus(

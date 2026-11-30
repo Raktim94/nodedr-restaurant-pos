@@ -251,6 +251,176 @@ export const posTransferSchema = z.object({
 });
 export type PosTransferDto = z.infer<typeof posTransferSchema>;
 
+export const posCompSchema = z.object({
+  target: z.object({ lineId: z.string().min(1), qty: z.number().int().positive().max(500) }),
+  reason: z.string().trim().min(2).max(120),
+  approval: approvalProofSchema.optional(),
+});
+export type PosCompDto = z.infer<typeof posCompSchema>;
+
+export const posRefundSchema = z.object({
+  clientRequestId: z.string().trim().min(8).max(80),
+  invoiceNo: z.string().min(1).max(40),
+  amount: z.number().positive().max(100_000_000),
+  method: z.enum(["Cash HTG", "Carte bancaire", "MonCash", "Avoir client"]),
+  reason: z.string().trim().min(2).max(160),
+  approval: approvalProofSchema.optional(),
+});
+export type PosRefundDto = z.infer<typeof posRefundSchema>;
+
+// --- Étape 4b : mouvements du store (D-022) ---
+const qty3 = z.number().positive().max(1_000_000);
+export const stockRequestCreateSchema = z.object({
+  clientRequestId: z.string().trim().min(8).max(100),
+  ingredientId: z.string().min(1).max(60),
+  fromPlace: z.string().trim().min(1).max(60),
+  toPlace: z.string().trim().min(1).max(60),
+  quantity: qty3,
+});
+export type StockRequestCreateDto = z.infer<typeof stockRequestCreateSchema>;
+export const stockRequestStepSchema = z.object({
+  action: z.enum(["approve", "prepare", "dispatch", "receive", "reject"]),
+  quantity: qty3.optional(),
+  reason: z.string().trim().min(2).max(200).optional(),
+});
+export type StockRequestStepDto = z.infer<typeof stockRequestStepSchema>;
+export const stockWasteSchema = z.object({
+  clientRequestId: z.string().trim().min(8).max(100),
+  ingredientId: z.string().min(1).max(60),
+  place: z.string().trim().min(1).max(60),
+  quantity: qty3,
+  reason: z.string().trim().min(2).max(120),
+});
+export type StockWasteDto = z.infer<typeof stockWasteSchema>;
+export const stockCountSchema = z.object({
+  clientRequestId: z.string().trim().min(8).max(100),
+  place: z.string().trim().min(1).max(60),
+  lines: z
+    .array(z.object({ ingredientId: z.string().min(1).max(60), counted: z.number().min(0).max(1_000_000) }))
+    .min(1)
+    .max(500),
+  approval: approvalProofSchema.optional(),
+});
+export type StockCountDto = z.infer<typeof stockCountSchema>;
+export const voidReviewSchema = z.object({
+  decision: z.enum(["waste", "keep"]),
+  reason: z.string().trim().min(2).max(200),
+});
+export type VoidReviewDto = z.infer<typeof voidReviewSchema>;
+
+// --- Étape 4c : règles de stock et production (D-023) ---
+export const stockRuleSchema = z.object({
+  type: z.enum(["recipe", "direct", "none"]),
+  lines: z.array(z.tuple([z.string().min(1).max(60), z.number().positive().max(100_000)])).max(40),
+  reason: z.string().trim().min(3).max(200),
+});
+export type StockRuleDto = z.infer<typeof stockRuleSchema>;
+export const productionSchema = z.object({
+  clientRequestId: z.string().trim().min(8).max(100),
+  ingredientId: z.string().min(1).max(60),
+  quantity: z.number().positive().max(100_000),
+  expiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+export type ProductionDto = z.infer<typeof productionSchema>;
+
+// --- Étape 4e : transformations (D-025) ---
+export const transformRunSchema = z.object({
+  clientRequestId: z.string().trim().min(8).max(100),
+  quantity: z.number().positive().max(100_000),
+  amounts: z.array(z.number().min(0).max(100_000)).min(1).max(10),
+  reason: z.string().trim().max(200).optional(),
+});
+export type TransformRunDto = z.infer<typeof transformRunSchema>;
+export const transformValidateSchema = z.object({ approval: approvalProofSchema.optional() });
+export type TransformValidateDto = z.infer<typeof transformValidateSchema>;
+export const transformRejectSchema = z.object({ reason: z.string().trim().min(2).max(200) });
+export type TransformRejectDto = z.infer<typeof transformRejectSchema>;
+export const transformSettingsSchema = z.object({
+  tolerance: z.number().min(0).max(50),
+  maxHours: z.number().int().min(1).max(720),
+  place: z.string().trim().min(1).max(60),
+});
+export type TransformSettingsDto = z.infer<typeof transformSettingsSchema>;
+
+// --- Étape 4f-1 : réceptions (D-026) ---
+export const receptionSchema = z.object({
+  clientRequestId: z.string().trim().min(8).max(100),
+  supplierId: z.string().min(1).max(60),
+  purchaseOrderId: z.string().min(1).max(60).optional(),
+  invoiceNo: z.string().trim().max(60).optional(),
+  lines: z
+    .array(
+      z.object({
+        ingredientId: z.string().min(1).max(60),
+        delivered: z.number().min(0).max(1_000_000),
+        rejected: z.number().min(0).max(1_000_000).default(0),
+        unitCost: z.number().min(0).max(100_000_000).optional(),
+        lot: z.string().trim().max(40).optional(),
+        expiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      }),
+    )
+    .min(1)
+    .max(60),
+});
+export type ReceptionDto = z.infer<typeof receptionSchema>;
+
+// --- Étape 4f-2 : achats (D-027) ---
+const rid = z.string().trim().min(8).max(100);
+export const purchaseRequestCreateSchema = z.object({
+  clientRequestId: rid,
+  department: z.string().trim().min(1).max(60),
+  priority: z.enum(["Normale", "Haute", "Urgente"]),
+  budget: z.number().min(0).max(100_000_000).optional(),
+  notes: z.string().trim().max(300).optional(),
+  lines: z
+    .array(z.object({ ingredientId: z.string().min(1).max(60), quantity: z.number().positive().max(1_000_000) }))
+    .min(1)
+    .max(40),
+});
+export type PurchaseRequestCreateDto = z.infer<typeof purchaseRequestCreateSchema>;
+export const purchaseRequestDecisionSchema = z.object({
+  decision: z.enum(["approve", "reject"]),
+  reason: z.string().trim().min(2).max(200).optional(),
+});
+export type PurchaseRequestDecisionDto = z.infer<typeof purchaseRequestDecisionSchema>;
+export const quotationCreateSchema = z.object({
+  clientRequestId: rid,
+  supplierId: z.string().min(1).max(60),
+  leadDays: z.number().int().min(0).max(365),
+  terms: z.string().trim().max(60).optional(),
+  prices: z
+    .array(z.object({ ingredientId: z.string().min(1).max(60), unitPrice: z.number().min(0).max(100_000_000) }))
+    .min(1)
+    .max(40),
+});
+export type QuotationCreateDto = z.infer<typeof quotationCreateSchema>;
+export const purchaseOrderFromRequestSchema = z.object({
+  clientRequestId: rid,
+  quotationId: z.string().min(1).max(60).optional(),
+  supplierId: z.string().min(1).max(60).optional(),
+  prices: z
+    .array(z.object({ ingredientId: z.string().min(1).max(60), unitPrice: z.number().min(0).max(100_000_000) }))
+    .max(40)
+    .optional(),
+  expectedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
+export type PurchaseOrderFromRequestDto = z.infer<typeof purchaseOrderFromRequestSchema>;
+export const cormierSupplierInvoiceSchema = z.object({
+  clientRequestId: rid,
+  invoiceNo: z.string().trim().min(1).max(60),
+  invoiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  amount: z.number().positive().max(1_000_000_000),
+});
+export type CormierSupplierInvoiceDto = z.infer<typeof cormierSupplierInvoiceSchema>;
+export const cormierSupplierPaymentSchema = z.object({
+  clientRequestId: rid,
+  amount: z.number().positive().max(1_000_000_000),
+  method: z.enum(["Virement", "Chèque", "Espèces (trésorerie)", "MonCash"]),
+  reference: z.string().trim().max(60).optional(),
+});
+export type CormierSupplierPaymentDto = z.infer<typeof cormierSupplierPaymentSchema>;
+
 export const approvalRequestSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("void"),
@@ -261,6 +431,26 @@ export const approvalRequestSchema = z.discriminatedUnion("action", [
     action: z.literal("transfer"),
     label: z.string().trim().min(2).max(120),
     payload: posTransferSchema.omit({ approval: true }),
+  }),
+  z.object({
+    action: z.literal("comp"),
+    label: z.string().trim().min(2).max(120),
+    payload: posCompSchema.omit({ approval: true }),
+  }),
+  z.object({
+    action: z.literal("refund"),
+    label: z.string().trim().min(2).max(120),
+    payload: posRefundSchema.omit({ approval: true, clientRequestId: true }),
+  }),
+  z.object({
+    action: z.literal("transform"),
+    label: z.string().trim().min(2).max(120),
+    payload: z.object({ runId: z.string().min(1).max(60) }),
+  }),
+  z.object({
+    action: z.literal("count"),
+    label: z.string().trim().min(2).max(120),
+    payload: stockCountSchema.omit({ approval: true, clientRequestId: true }),
   }),
 ]);
 export type ApprovalRequestDto = z.infer<typeof approvalRequestSchema>;

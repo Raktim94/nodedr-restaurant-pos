@@ -144,10 +144,96 @@
 ## D-019 — Annulations approuvées et transferts entre clients
 - Date : 30/11/2026 · Proposée par Claude (comportement de la maquette V15.7), à valider par Ricardo ; transfert demandé par Ricardo (« changer ou transférer la commande à un autre client en cas d'erreur »).
 - **Approbation** : un détenteur de `orders.cancel` valide, soit avec son PIN sur le même appareil, soit depuis son appareil (demande valable 15 minutes, utilisable une seule fois, pour exactement la même action ; on ne s'approuve pas soi-même). Un responsable connecté agit sans demande.
-- **Annulation (void)** : panier et commande en Hold = libre ; article envoyé = approbation + motif de la liste. La ligne reste sur la fiche, barrée avec son motif ; le ticket de cuisine passe « Annulé » quand toutes ses lignes le sont. Perte enregistrée si la cuisine avait commencé (en préparation, prêt, servi) ou si le motif confirme un produit jeté, sauf motif « conservé / réaffecté » (valorisation au module stock, étape 5).
+- **Annulation (void)** : panier et commande en Hold = libre ; article envoyé = approbation + motif de la liste. La ligne reste sur la fiche, barrée avec son motif ; le ticket de cuisine passe « Annulé » quand toutes ses lignes le sont. Perte enregistrée si la cuisine avait commencé (en préparation, prêt, servi) ou si le motif confirme un produit jeté, sauf motif « conservé / réaffecté » (valorisation au module stock, étape 5). *Remplacé par D-022 (perte, sans perte ou « À vérifier » selon le motif).*
 - **Facture clôturée** : jamais modifiée ; remboursement / avoir (étape suivante).
 - **Transfert** : toute la fiche vers un autre client (sa fiche, ou elle devient la sienne) ou des lignes vers un client qui a déjà une fiche. Sans paiement sur l'une des deux fiches : libre ; avec un paiement : approbation. Les paiements et tickets suivent une fiche entière ; une remise ou exonération de la fiche source n'est pas reprise.
 - Statut : PROPOSÉE.
+
+## D-020 — Partage de l'addition, courtoisie sur une ligne, remboursement et avoir
+- Date : 30/11/2026 · Proposée par Claude (comportement de la maquette V15.7), à valider par Ricardo.
+- **Partage** : chaque part est un paiement partiel normal de la fiche (même calcul serveur, même facture à la clôture) ; aucune fiche séparée n'est créée.
+- **Courtoisie sur une ligne** : approbation `orders.cancel` + motif ; la ligne (ou la quantité choisie, la ligne est alors scindée) passe à 0 HTG, le prix d'origine est conservé pour le rapport des courtoisies ; le service et la TCA sont recalculés par le serveur. Le stock est déduit normalement (produit consommé).
+- **Remboursement** sur une facture clôturée : la facture n'est jamais modifiée ; un avoir `AV-####` est créé, motif obligatoire, approbation `refunds.process`, montant plafonné au total facturé moins les remboursements déjà faits, clé d'idempotence. Modes : Cash HTG (caisse ouverte obligatoire, sortie dans l'attendu et le rapport X), carte, MonCash, ou « Avoir client » (crédit sur le compte du client, obligatoire).
+- Statut : PROPOSÉE.
+
+## D-021 — Stock déduit à l'envoi, par emplacement, sans bloquer le service
+- Date : 30/11/2026 · Choix de Ricardo (« à l'envoi », « envoyer + alerte ») ; mise en œuvre proposée par Claude.
+- Les ingrédients d'un plat sont déduits **quand la tournée part en cuisine ou au bar** (ou au « Lancer » d'un Hold), et non plus à la clôture de la facture. La clôture ne déduit plus rien (sauf reprise d'une déduction échouée, sans doublon).
+- Ils sortent de l'**emplacement de stock qui porte le nom du centre de préparation** du plat (Cuisine principale, Cuisine petit-déj., Bar, Grill). Le total de l'article (NodeDR : `currentStock`, lots, mouvements) et la quantité de l'emplacement baissent ensemble.
+- **Le service n'est jamais bloqué** : stock insuffisant → emplacement négatif ; fiche technique ou emplacement manquant → rien n'est déduit pour ce plat. Dans les trois cas, l'envoi réussit, le serveur voit « Stock à vérifier » et l'alerte est journalisée (`cormier.stock_alert`).
+- Annulation avant préparation (Nouveau, Accepté) : les ingrédients reviennent à leur emplacement. Après le début de la préparation : rien ne revient (perte ou réaffectation, D-019). Courtoisie : le stock reste déduit (produit servi).
+- Une ligne déduite une seule fois (`cormier_stock_usage`, unique par ligne et ingrédient) : renvoi, double « Lancer » ou clôture ne déduisent jamais deux fois.
+- Coûts (coût moyen, valeur des déductions) visibles seulement avec `inventory.manage` ou `reports.financial.view`.
+- Statut : VALIDÉE (règles de Ricardo) ; détails de mise en œuvre PROPOSÉS.
+
+## D-022 — Mouvements du store et sort des articles annulés
+- Date : 30/11/2026 · Cas du « poisson gâté » soulevé par Ricardo ; règles reprises de la maquette V15.7, mise en œuvre proposée par Claude.
+- **Article annulé après le début de la préparation** (en préparation, prêt, servi), selon le motif :
+  - « Produit jeté / détruit » → perte immédiate ;
+  - « Correction facturation (produit servi) », « Courtoisie direction », « Produit conservé / réaffecté » → pas de perte ;
+  - tout autre motif (ex. « Problème qualité », « Client a changé d'avis ») → **À vérifier** : un détenteur de `stock.approve` choisit « Perte confirmée » ou « Sans perte », avec une justification.
+  - Une perte **reclasse** ce que la vente avait déjà déduit (aucune nouvelle sortie de stock) : elle apparaît dans « Pertes du jour » avec sa valeur.
+  - Motif qualité : avis « Contrôler le lot » au store, à la direction, au responsable de salle et au chef.
+  - Avant préparation : les ingrédients reviennent (D-021). Ceci remplace la règle « perte si la cuisine avait commencé » de D-019.
+- **Demande interne DI-####** : demande (`stock.request`) → approbation par une autre personne (`stock.approve`) → préparation puis expédition par le store (`inventory.manage`, stock suffisant à la source) : le stock passe dans « En transit » → réception par le demandeur ou un responsable, partielle possible. Refus avec motif obligatoire. Le total de l'article ne change pas, seuls les emplacements bougent.
+- **Perte déclarée** (casse, expiration, qualité…) : `stock.request`, `stock.approve` ou `inventory.manage` ; jamais plus que la quantité de l'emplacement ; le total baisse.
+- **Comptage d'un emplacement** : saisi par le store ou un responsable, validé par un détenteur de `stock.approve` (lui-même, PIN sur place ou demande à distance) ; chaque écart devient un ajustement INV-#### (emplacement et total).
+- Nouvelles permissions : `stock.request` (chef, cuisine, barman, store, responsable de salle) et `stock.approve` (responsable de salle ; direction et administrateur ont tout).
+- Statut : PROPOSÉE.
+
+## D-023 — Règles de stock des plats et lots de production
+- Date : 30/11/2026 · Comportement de la maquette V15.7, mise en œuvre proposée par Claude.
+- **Règle de stock d'un article du menu** (bouton de « Menu et prix ») : *recette* (ingrédients et quantités par portion, dans l'unité du stock), *article direct* (un seul article de stock, ex. bière) ou *prestation sans stock*. Modification réservée à `menu.price`, justification obligatoire. Chaque version (avant, après, qui, quand, pourquoi) est gardée dans le journal d'audit (`cormier.stock_rule`). Une prestation sans stock se vend sans déduction et sans alerte.
+- **Lot de production PR-####** (sauces, marinades, jus…) : `production.record` ou `inventory.manage`, quantité et date d'expiration obligatoires. Les intrants sortent de l'emplacement de la préparation (refus si l'emplacement n'en a pas assez : on n'invente pas de stock) ; la préparation y entre au coût des intrants (coût moyen pondéré).
+- **Pas de double déduction** : un plat dont la recette utilise une préparation déduit la préparation, jamais ses ingrédients bruts une seconde fois (TEST 16).
+- « Prévu » du jour = quantité cible de la préparation (`parLevel` NodeDR) ; « Produit », « Consommé », « Perte » = mouvements du jour.
+- Coûts des lots visibles seulement avec `inventory.manage` ou `reports.financial.view` (le chef voit les quantités).
+- Statut : PROPOSÉE.
+
+## D-024 — Food cost réel par département
+- Date : 30/11/2026 · Formules du cahier des charges (§13) ; méthode proposée par Claude ; **remises réparties et courtoisies à part validées par Ricardo le 30/11/2026**.
+- **Département** = emplacement de stock du centre de préparation (Cuisine principale, Grill, Bar = beverage cost, Cuisine petit-déj.). Un article dont le centre n'a pas d'emplacement est compté dans « Autres ».
+- **Ventes nettes** : lignes envoyées sur la période, encore sur la note, au prix facturé hors taxes et hors service ; **la remise de la fiche est répartie au prorata** des lignes de la fiche. Les lignes offertes et annulées ne sont pas des ventes.
+- **Food cost théorique** = coût recette des lignes vendues (quantités et coûts figés à l'envoi) ÷ ventes nettes × 100.
+- **Food cost réel** = ce qui est réellement sorti de l'emplacement pour la vente ÷ les mêmes ventes × 100 : ingrédients des lignes envoyées (moins ce qui est revenu), annulées après préparation, pertes déclarées, et écarts des comptages INV-#### (un manquant constaté est une consommation, un surplus la réduit). Transferts et production sont internes et ne sont pas comptés deux fois.
+- **Courtoisies à part** (food cost « net ») : le coût des lignes offertes sort bien du stock mais n'entre ni dans les ventes ni dans le réel comparé au théorique ; il est affiché sur sa propre ligne par département (décision de la direction, pas dérive de la cuisine). Les repas du personnel suivront la même règle.
+- Pour chaque département : courtoisies, pertes et écart d'inventaire valorisés. **Plus gros écarts** : quantité théorique vs réelle par article et emplacement (hors courtoisies), valorisée au coût moyen.
+- Périodes : aujourd'hui, semaine (du lundi), mois, à l'heure d'Haïti. Réservé à `inventory.manage` ou `reports.financial.view`. Calcul serveur uniquement.
+- Statut : VALIDÉE.
+
+## D-025 — Transformations et rendements
+- Date : 30/11/2026 · Règles de la maquette V15.7 ; mise en œuvre proposée par Claude.
+- **Fiche de transformation** (ex. poisson entier → filets 55 % + fumet 25 %) : produit brut, emplacement, sorties avec rendement standard et clé de coût, tolérance (± 3 points par défaut), délai maximum. Les 9 fiches de la maquette sont des valeurs de démonstration **à faire valider par Cormier** (rendements, clés, tolérances).
+- **Saisie** (TR-####) : chef / cuisine (`production.record`), store (`inventory.manage`), barman pour le Bar seulement. Le brut doit être **à l'emplacement de la transformation** (sinon demande interne au store d'abord) ; ce qui est déjà saisi ou préparé pour une demande n'est plus disponible. Hors tolérance : motif obligatoire. Le stock ne bouge pas à la saisie.
+- **Validation par une autre personne** (`stock.approve` ou `production.post`) ; hors tolérance, un détenteur de `stock.approve` (PIN ou à distance) si le valideur ne l'a pas. Rejet avec motif. À la validation : le brut sort de l'emplacement à sa valeur de stock, les sorties y entrent avec ce coût **réparti selon les clés** (arrondi sur la dernière sortie, total exact), au coût moyen pondéré ; la perte physique est enregistrée pour information à 0 HTG (son coût est déjà dans les sorties : aucune double déduction).
+- Rendement : mesuré sur les sorties dans l'unité du brut ; écart en points (ou en % relatif si les unités diffèrent, ex. citron → jus). Rendement réel sous la tolérance → avis « Rendement faible » au chef et à la direction.
+- Réglages (tolérance, délai, lieu) : `stock.approve` ou `production.post`, historisés dans l'audit.
+- Délai d'attente affiché = heures depuis la dernière entrée du brut (réception, transfert, stock initial) en attendant les réceptions de l'étape 4f.
+- Statut : PROPOSÉE.
+
+## D-026 — Fournisseurs et réceptions de marchandises
+- Date : 30/11/2026 · Règles de la maquette V15.7 ; réutilisation des réceptions NodeDR ; proposée par Claude.
+- **Réception BR-####** par le store (`inventory.manage`), au **Store central**, avec ou sans bon de commande. Le traitement NodeDR est réutilisé (lot et date limite → lot de stock, coût moyen pondéré, quantités reçues du bon) ; il est légèrement étendu pour ranger la marchandise dans un emplacement et tourner dans la même transaction que l'enregistrement Cormier.
+- Avec bon : livré, refusé, accepté = livré − refusé ; jamais plus que le reste à recevoir ; bon « Réception partielle » puis « Clôturé ». Prix = prix du bon sauf prix facturé saisi.
+- Sans bon : prix saisi ou, à défaut, coût moyen actuel.
+- **Écart de prix** : prix facturé > 5 % au-dessus du prix de référence (prix du bon, sinon coût moyen) → réception acceptée mais statut « Écart de prix » et avis aux achats et à la direction.
+- **Une facture fournisseur n'est jamais réceptionnée deux fois** (même fournisseur, même numéro).
+- Statut : « Écart de prix », sinon « À rapprocher » (facture saisie) ou « Facture attendue ». Le rapprochement facture et les paiements viennent à l'étape 4f-2.
+- Fournisseurs : catégorie, devise, conditions, délai, note (table Cormier en plus du fournisseur NodeDR) ; dette = factures non payées (4f-2) ; alerte facture échue ou écart de prix récent.
+- Statut : PROPOSÉE.
+
+## D-027 — Demandes d'achat, cotations, bons de commande, factures et paiements fournisseurs
+- Date : 30/11/2026 · Choix de Ricardo (articles + quantités ; bon sans cotation possible mais signalé ; comptable hors caisse) ; mise en œuvre proposée par Claude.
+- **Demande d'achat DA-####** (`purchase.manage`) : département, priorité, budget estimé facultatif, **lignes article + quantité** (unité de l'article). Réutilise `purchase_requests` NodeDR ; métadonnées Cormier à part.
+- **Approbation** (`purchase.approve`, jamais par le demandeur) ; rejet avec motif obligatoire. `purchase.approve` n'est donné à aucun rôle par défaut (Direction/Administrateur l'ont en tant que propriétaires) ; à attribuer explicitement.
+- **Cotations CT-####** facultatives (`purchase.manage`) : fournisseur, prix unitaire par article, délai, conditions ; comparées de la moins chère à la plus chère.
+- **Bon de commande BC-####** (`purchase.manage`) : depuis la cotation choisie, ou **sans cotation** (fournisseur + prix saisis) → bon marqué « Sans cotation » dans Achats. La demande passe « Commandée » ; un bon par demande. La réception reste celle de D-026.
+- **Facture fournisseur** (`accounting.manage`, comptable) : saisie sur une réception (une facture par réception ; numéro unique par fournisseur) ; **rapprochée** si l'écart avec la valeur reçue ≤ max(1 HTG, 0,5 %), sinon réception « Écart facture » et écart affiché. Échéance saisie ou calculée selon les conditions du fournisseur (« 15 jours », « 30 jours », comptant = jour même).
+- **Paiement fournisseur** (`accounting.manage`) : virement, chèque, espèces (trésorerie), MonCash ; partiel possible, jamais au-delà du reste ; **hors caisse du POS** (aucun mouvement de tiroir). Dette fournisseur = factures non soldées.
+- Écran : le comptable voit Fournisseurs (réceptions à facturer, factures à payer) ; module ajouté au rôle Comptable de la maquette.
+- Idempotence : clé `clientRequestId` sur demande, cotation, bon, facture et paiement ; numérotation sous verrou.
+- Validé par Ricardo le 30/11/2026 : seuil de rapprochement 0,5 % (min. 1 HTG) conservé ; `purchase.approve` réservé à la Direction et à l'Administrateur ; le comptable voit Fournisseurs.
+- Statut : VALIDÉE.
 
 ## Décisions en attente
 - Intégrations : version ASI PMS + documentation API ; QuickBooks Online ou Desktop.

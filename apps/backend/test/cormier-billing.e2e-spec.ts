@@ -773,7 +773,7 @@ run('Cormier: encaissement (e2e)', () => {
       }).expect(404);
     });
 
-    it('an item the kitchen had started is recorded as a loss; the ticket shows Annulé', async () => {
+    it('an item the kitchen had started waits for a loss review (D-022); the ticket shows Annulé', async () => {
       const b = await boot();
       const t = b.tickets.find(
         (x: { cid: string; status: string }) =>
@@ -797,7 +797,9 @@ run('Cormier: encaissement (e2e)', () => {
         orderBy: { createdAt: 'desc' },
       });
       expect(v).toMatchObject({
-        loss: true,
+        loss: false,
+        disposition: 'review',
+        reviewStatus: 'À vérifier',
         kitchenStatus: 'PREPARING',
         approvalMode: 'self',
       });
@@ -921,6 +923,180 @@ run('Cormier: encaissement (e2e)', () => {
       const acc = (await boot()).accounts[to];
       expect(acc.tt.paid).toBe(50);
       expect(acc.pays[0]).toMatchObject({ m: 'MonCash', htg: 50 });
+    });
+  });
+
+  describe('courtoisie, remboursement, partage (étape 3d)', () => {
+    const boot = async () =>
+      (await owner.get(`/api/v1/cormier/pos/bootstrap${q}`).expect(200)).body;
+    let c: string;
+    let ownerId: string;
+
+    beforeAll(async () => {
+      ownerId = (await owner.get('/api/v1/auth/me').expect(200)).body.user.id;
+      c = (
+        await waiter
+          .post(`/api/v1/cormier/pos/customers${q}`)
+          .send({ name: `Offert ${tag}` })
+          .expect(201)
+      ).body.id;
+      await waiter
+        .post(`/api/v1/cormier/pos/customers/${c}/rounds${q}`)
+        .send({
+          clientRequestId: rid(),
+          items: [
+            { pid: items[0].id, q: 3 },
+            { pid: items[1].id, q: 2 },
+          ],
+        })
+        .expect(201);
+    });
+
+    it('offers part of a line after approval; billed at 0, value kept', async () => {
+      const acc = (await boot()).accounts[c];
+      const line = acc.rounds[0].items.find(
+        (l: { pid: string }) => l.pid === items[0].id,
+      );
+      await waiter
+        .post(`/api/v1/cormier/pos/comp${q}`)
+        .send({
+          target: { lineId: line.lineId, qty: 1 },
+          reason: 'Anniversaire',
+        })
+        .expect(403);
+      await waiter
+        .post(`/api/v1/cormier/pos/comp${q}`)
+        .send({
+          target: { lineId: line.lineId, qty: 1 },
+          reason: 'Anniversaire',
+          approval: { approverId: ownerId, pin: '1234' },
+        })
+        .expect(201);
+      const after = (await boot()).accounts[c];
+      expect(after.tt.s).toBe(r2(acc.tt.s - items[0].p));
+      expect(after.tt.comp).toBe(items[0].p);
+      const offered = after.rounds[0].items.find(
+        (l: { comp?: object }) => l.comp,
+      );
+      expect(offered).toMatchObject({
+        q: 1,
+        unitPrice: items[0].p,
+        comp: { why: 'Anniversaire' },
+      });
+    });
+
+    it('split: two partial payments settle one invoice (TEST 08)', async () => {
+      const due = (await boot()).accounts[c].tt.due;
+      const half = Math.round((due / 2) * 100) / 100;
+      const p1 = await cashier
+        .post(`/api/v1/cormier/pos/customers/${c}/payments${q}`)
+        .send({
+          clientRequestId: rid(),
+          lines: [
+            {
+              method: 'Carte bancaire',
+              currency: 'HTG',
+              amount: half,
+              reference: 'Part 1/2',
+            },
+          ],
+        })
+        .expect(201);
+      expect(p1.body.closed).toBe(false);
+      const p2 = await cashier
+        .post(`/api/v1/cormier/pos/customers/${c}/payments${q}`)
+        .send({
+          clientRequestId: rid(),
+          lines: [
+            {
+              method: 'MonCash',
+              currency: 'HTG',
+              amount: r2(due - half),
+              reference: 'Part 2/2',
+            },
+          ],
+        })
+        .expect(201);
+      expect(p2.body.closed).toBe(true);
+      invoice = p2.body.invoiceNo;
+    });
+
+    let invoice: string;
+    it('refund needs refunds.process, is capped at the invoice, numbered AV-', async () => {
+      const total = (await boot()).closed.find(
+        (f: { id: string }) => f.id === invoice,
+      ).tot;
+      const body = {
+        clientRequestId: rid(),
+        invoiceNo: invoice,
+        amount: 100,
+        method: 'MonCash',
+        reason: 'Plat froid',
+      };
+      const r = await cashier
+        .post(`/api/v1/cormier/pos/refunds${q}`)
+        .send(body)
+        .expect(403);
+      expect(JSON.stringify(r.body)).toContain('APPROVAL_REQUIRED');
+      const ok = await cashier
+        .post(`/api/v1/cormier/pos/refunds${q}`)
+        .send({ ...body, approval: { approverId: ownerId, pin: '1234' } })
+        .expect(201);
+      expect(ok.body.creditNoteNo).toMatch(/^AV-\d{4}$/);
+      const again = await cashier
+        .post(`/api/v1/cormier/pos/refunds${q}`)
+        .send({ ...body, approval: { approverId: ownerId, pin: '1234' } })
+        .expect(201);
+      expect(again.body.duplicate).toBe(true);
+      const tooMuch = await owner
+        .post(`/api/v1/cormier/pos/refunds${q}`)
+        .send({
+          clientRequestId: rid(),
+          invoiceNo: invoice,
+          amount: total,
+          method: 'MonCash',
+          reason: 'Tout',
+        })
+        .expect(400);
+      expect(JSON.stringify(tooMuch.body)).toContain('REFUND_TOO_HIGH');
+      const f = (await boot()).closed.find(
+        (x: { id: string }) => x.id === invoice,
+      );
+      expect(f.ref).toMatchObject({ amt: 100, why: 'Plat froid' });
+    });
+
+    it('a cash refund needs an open register and comes out of it', async () => {
+      await owner
+        .post(`/api/v1/cormier/pos/refunds${q}`)
+        .send({
+          clientRequestId: rid(),
+          invoiceNo: invoice,
+          amount: 10,
+          method: 'Cash HTG',
+          reason: 'Erreur',
+        })
+        .expect(409);
+      await owner
+        .post(`/api/v1/cormier/pos/cash/open${q}`)
+        .send({ cashierId, floatHtg: 500, floatUsd: 0 })
+        .expect(201);
+      await owner
+        .post(`/api/v1/cormier/pos/refunds${q}`)
+        .send({
+          clientRequestId: rid(),
+          invoiceNo: invoice,
+          amount: 10,
+          method: 'Cash HTG',
+          reason: 'Erreur',
+        })
+        .expect(201);
+      const x = (await cashier.get(`/api/v1/cormier/pos/cash${q}`).expect(200))
+        .body.x;
+      expect(x.expected.HTG).toBe(490);
+      await cashier
+        .post(`/api/v1/cormier/pos/cash/close${q}`)
+        .send({ countedHtg: 490, countedUsd: 0 })
+        .expect(201);
     });
   });
 });

@@ -54,6 +54,34 @@ Les commandes renvoient `serviceZone` (`id`, `name`, …) dans la liste des comm
 | POST | `/api/v1/cormier/pos/void` | `orders.create` (+ approbation) | `{target: {lineId, qty} | {roundId} | {ticketId}, reason, comment?, approval?: {approverId, pin} | {requestId}}` |
 | POST | `/api/v1/cormier/pos/rounds/:id/drop` | `orders.create` | Retire une commande en Hold (jamais partie en cuisine) |
 | POST | `/api/v1/cormier/pos/transfer` | `orders.create` (+ approbation si paiement) | `{from, to, lines?, approval?}` : fiche entière ou lignes |
+| GET | `/api/v1/cormier/pos/stock` | session | `{places, items[{id, sku?, n, u, stock, min, cost, loc, prepared?}], recipes{menuItemId: [[ingredientId, qté]]}, movements, deductions, cost}` ; coûts à 0 sans `inventory.manage` ni `reports.financial.view` (D-021) |
+| — | envoi / lancement de tournée | | la réponse porte `stockAlerts: [{kind: SHORT|NO_RECIPE|NO_PLACE, item, place?}]` ; l'envoi n'est jamais refusé pour le stock |
+| POST | `/api/v1/cormier/pos/stock/requests` | `stock.request` | `{clientRequestId, ingredientId, fromPlace, toPlace, quantity}` → demande DI-#### (D-022) |
+| POST | `/api/v1/cormier/pos/stock/requests/:id` | selon l'étape | `{action: approve|reject|prepare|dispatch|receive, quantity?, reason?}` ; approve/reject `stock.approve` (pas le demandeur), prepare/dispatch `inventory.manage`, receive demandeur ou `stock.approve` |
+| POST | `/api/v1/cormier/pos/stock/waste` | `stock.request` | `{clientRequestId, ingredientId, place, quantity, reason}` |
+| POST | `/api/v1/cormier/pos/stock/counts` | `inventory.manage` ou `stock.approve` (+ approbation `stock.approve`) | `{clientRequestId, place, lines[{ingredientId, counted}], approval?}` → INV-#### |
+| POST | `/api/v1/cormier/pos/voids/:id/review` | `stock.approve` | `{decision: waste|keep, reason}` : sort d'un article annulé « À vérifier » |
+| — | `GET /stock` | | ajoute `requests`, `waste`, `voidReview`, `notices` (avis qualité) |
+| POST | `/api/v1/cormier/pos/stock/rules/:menuItemId` | `menu.price` | `{type: recipe|direct|none, lines: [[ingredientId, qté]], reason}` (D-023) |
+| POST | `/api/v1/cormier/pos/stock/production` | `production.record` ou `inventory.manage` | `{clientRequestId, ingredientId, quantity, expiry: AAAA-MM-JJ}` → lot PR-#### ; coût renvoyé seulement à qui voit les coûts |
+| — | `GET /stock` | | ajoute `rules`, `preparations` (prévu, produit, consommé, perte, formule par unité), `prodlog` |
+| GET | `/api/v1/cormier/pos/stock/foodcost?period=day|week|month` | `inventory.manage` ou `reports.financial.view` | `{period, from, to, departments[{name, beverage, sales, theoretical, real, theoreticalPct, realPct, courtesy, waste, countGap}], variances[{name, place, unit, theoretical, real, value}], total}` (D-024) |
+| POST | `/api/v1/cormier/pos/stock/transformations/:id/runs` | `production.record`, `inventory.manage` (barman : Bar) | `{clientRequestId, quantity, amounts[], reason?}` → TR-#### à valider (D-025) |
+| POST | `/api/v1/cormier/pos/stock/transformation-runs/:id/validate` | `stock.approve` ou `production.post`, pas l'auteur | `{approval?}` ; hors tolérance : approbation `stock.approve` |
+| POST | `/api/v1/cormier/pos/stock/transformation-runs/:id/reject` | idem | `{reason}` |
+| POST | `/api/v1/cormier/pos/stock/transformations/:id/settings` | `stock.approve` ou `production.post` | `{tolerance, maxHours, place}` |
+| — | `GET /stock` | | ajoute `transformations`, `transformPending`, `transformLog`, `yieldNotices` |
+| POST | `/api/v1/cormier/pos/stock/receptions` | `inventory.manage` | `{clientRequestId, supplierId, purchaseOrderId?, invoiceNo?, lines[{ingredientId, delivered, rejected, unitCost?, lot?, expiry?}]}` → BR-#### (D-026) |
+| — | `GET /stock` | | ajoute `suppliers`, `purchaseOrders`, `receptions`, `priceNotices` |
+| POST | `/api/v1/cormier/pos/purchasing/requests` | `purchase.manage` | `{clientRequestId, department, priority, budget?, notes?, lines[{ingredientId, quantity}]}` → DA-#### (D-027) |
+| POST | `/api/v1/cormier/pos/purchasing/requests/:id/decision` | `purchase.approve`, pas le demandeur | `{decision: approve|reject, reason?}` (motif obligatoire si rejet) |
+| POST | `/api/v1/cormier/pos/purchasing/requests/:id/quotes` | `purchase.manage` | `{clientRequestId, supplierId, leadDays, terms?, prices[{ingredientId, unitPrice}]}` → CT-#### |
+| POST | `/api/v1/cormier/pos/purchasing/requests/:id/order` | `purchase.manage` | `{clientRequestId, quotationId}` ou `{clientRequestId, supplierId, prices[]}` (sans cotation) ; `expectedDate?` → BC-#### |
+| POST | `/api/v1/cormier/pos/purchasing/receptions/:id/invoice` | `accounting.manage` | `{clientRequestId, invoiceNo, invoiceDate, dueDate?, amount}` → `{matched, gap}` ; erreurs `ALREADY_INVOICED`, `INVOICE_DUPLICATE` |
+| POST | `/api/v1/cormier/pos/purchasing/invoices/:id/payments` | `accounting.manage` | `{clientRequestId, amount, method: Virement|Chèque|Espèces (trésorerie)|MonCash, reference?}` → `{rest}` ; erreurs `OVERPAY`, `INVOICE_CLOSED` ; hors caisse |
+| — | `GET /stock` | | ajoute `purchaseRequests` (avec `quotes`), `poFlags`, `supplierInvoices` |
+| POST | `/api/v1/cormier/pos/comp` | `orders.create` (+ approbation `orders.cancel`) | `{target: {lineId, qty}, reason, approval?}` : courtoisie sur une ligne |
+| POST | `/api/v1/cormier/pos/refunds` | `bills.print` (+ approbation `refunds.process`) | `{clientRequestId, invoiceNo, amount, method: Cash HTG|Carte bancaire|MonCash|Avoir client, reason, approval?}` → avoir `AV-####` |
 | POST / GET | `/api/v1/cormier/pos/approvals` | `orders.create` / session | Demande d'autorisation à distance ; liste (responsable : toutes, sinon les siennes) |
 | POST | `/api/v1/cormier/pos/approvals/:id/decide` | `orders.cancel` | `{decision: approved|rejected}` ; valable 15 min, une fois |
 | POST | `/api/v1/cormier/pos/cash/close` | `bills.print` + caissier assigné ou `cash.manage` | `{countedHtg, countedUsd, reason?}` → rapport Z ; écart : motif + `cash.manage` |

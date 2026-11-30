@@ -25,6 +25,22 @@ Mis à jour : 29/11/2026 · Référence upstream : `77ed261` (NodeDR v1.47.0-3)
 | Parcours POS (Chrome, données Cormier de dev) | 29/11/2026 | Cloud Claude | Serveur : client → envoi cuisine/bar → Hold → Lancer ; chef : ticket accepté ; nouveau client ; rechargement |
 | Maquette V15.7 (`test:rms`, dont pont de connexion) | 29/11/2026 | Cloud Claude | Tous réussis |
 | Parcours connexion (Chrome) | 29/11/2026 | Cloud Claude | Poste non enregistré → admin → enregistrement → PIN → profils → mauvais PIN refusé → bon PIN → caissier ; rechargement garde la session ; verrouillage |
+| Backend e2e cormier (billing, caisse, crédit, annulations, transferts, partage/courtoisie/avoir, pos, postes) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **38/38** |
+| Maquette V15.7 ponts 1 à 7 (`test:rms`) | 30/11/2026 | Cloud Claude | Tous réussis |
+| Backend e2e `cormier-stock` (TEST 14, idempotence, Hold, annulation, alertes, coûts) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **6/6** (cormier 44/44) |
+| Parcours stock (Chrome) | 30/11/2026 | Cloud Claude | Serveur : Poulet grillé ×2 + Prestige ×3 → Bar 3 u déduits, Grill négatif avec alerte ; responsable store : Stock, Déductions, Mouvements, Fiches |
+| Backend e2e store (TEST 17, 18, pertes, retour qualité) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **5/5** (cormier 49/49) |
+| Parcours store (Chrome) | 30/11/2026 | Cloud Claude | Chef : DI riz Store → Grill ; responsable de salle : approbation, poisson renvoyé pour qualité « À vérifier », avis « Contrôler le lot » ; store : préparer, expédier ; chef : réception ; Mouvements avec les transferts |
+| Backend e2e règles et production (TEST 15/16 sans double déduction) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **3/3** (cormier 52/52) |
+| Parcours production (Chrome) | 30/11/2026 | Cloud Claude | Chef : lot PR-0001 de 3 L de sauce créole, intrants listés, coûts masqués ; fenêtre « Produire » |
+| Backend e2e food cost (TEST 20 : vente, courtoisie, annulé après préparation, perte, comptage) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **1/1** (cormier 53/53) |
+| Écran Food cost (Chrome) | 30/11/2026 | Cloud Claude | Direction : semaine vide (lundi), mois avec Grill, Bar et Cuisine principale ; écarts valorisés |
+| Backend transformations (unitaires rendement/coût 4/4, e2e saisie-validation-rejet-réglages 3/3) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **réussis** (cormier 56/56) |
+| Parcours transformation (Chrome) | 30/11/2026 | Cloud Claude | Chef : TR-0034 poisson 4 kg ; direction : validation, rendement 78,8 %, stocks brut et filets à jour |
+| Backend e2e réceptions (TEST 19 : sans bon, écart de prix, bon partiel puis complet, facture en double) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **3/3** (cormier 59/59) |
+| Parcours réception (Chrome) | 30/11/2026 | Cloud Claude | Store : contrôle du bon PO-0002 (5 kg de porc refusés), BR-0211 « Facture attendue », bon en réception partielle |
+| Backend e2e achats (demande → approbation → cotations → bon ; bon sans cotation ; facture rapprochée et payée hors caisse ; écart de facture et facture en double) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **4/4** (cormier 63/63) ; unitaires 704/704 |
+| Parcours achats (Chrome) | 30/11/2026 | Cloud Claude | Store : DA-0001 (bière 48 u, poulet 10 kg) ; Direction : approbation ; store : cotation, choix, BC-0001, réception BR-0213 ; comptable : facture rapprochée et payée (soldée), autre facture avec écart de 500 HTG payée en partie, dette fournisseur affichée |
 | Matériel (T27) | — | — | Non exécutés |
 
 ## Fonctionnalités

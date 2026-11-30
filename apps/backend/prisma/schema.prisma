@@ -4204,9 +4204,334 @@ model CormierVoid {
   requestedById String
   approvedById  String
   approvalMode  String // pin | remote | self
+  // Étape 4b (D-022): what happened to the stock. returned | waste | none | review
+  disposition   String?
+  reviewStatus  String? // À vérifier | Perte confirmée | Sans perte
+  reviewReason  String?
+  reviewedById  String?
+  reviewedAt    DateTime?
   createdAt     DateTime @default(now())
 
   @@index([branchId, createdAt])
   @@index([orderId])
   @@map("cormier_voids")
+}
+
+// Cormier RMS — line offered (courtesy) after approval: billed at 0, the
+// original price kept here for the courtesy reports (étape 3d).
+model CormierComp {
+  id            String   @id @default(cuid())
+  branchId      String
+  orderId       String
+  orderItemId   String   @unique
+  menuItemId    String
+  quantity      Int
+  unitPrice     Decimal  @db.Decimal(12, 2)
+  reason        String
+  requestedById String
+  approvedById  String
+  approvalMode  String
+  createdAt     DateTime @default(now())
+
+  @@index([branchId, createdAt])
+  @@index([orderId])
+  @@map("cormier_comps")
+}
+
+// Cormier RMS — refund on a closed invoice, numbered as a credit note (AV-####).
+model CormierRefund {
+  id              String   @id @default(cuid())
+  branchId        String
+  orderId         String
+  invoiceNo       String
+  creditNoteNo    String
+  amountHtg       Decimal  @db.Decimal(14, 2)
+  method          String // Cash HTG | Carte bancaire | MonCash | Avoir client
+  reason          String
+  cashSessionId   String?
+  accountId       String?
+  requestedById   String
+  approvedById    String
+  approvalMode    String
+  clientRequestId String
+  createdAt       DateTime @default(now())
+
+  @@unique([branchId, creditNoteNo])
+  @@unique([branchId, clientRequestId])
+  @@index([orderId])
+  @@index([cashSessionId])
+  @@map("cormier_refunds")
+}
+
+// Cormier RMS — ingredients a sent round took from the stock of its preparation
+// centre (D-021). One row per order line and ingredient; voids before
+// preparation give the quantity back. Plain ids, no FK: the ledger outlives orders.
+model CormierStockUsage {
+  id          String   @id @default(cuid())
+  branchId    String
+  roundId     String
+  orderId     String
+  orderItemId String
+  menuItemId  String
+  ingredientId String
+  locationId  String?
+  perUnit     Decimal  @db.Decimal(12, 4)
+  quantity    Decimal  @db.Decimal(12, 3)
+  returned    Decimal  @default(0) @db.Decimal(12, 3)
+  unitCost    Decimal  @db.Decimal(12, 4)
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@unique([orderItemId, ingredientId])
+  @@index([branchId, createdAt])
+  @@index([roundId])
+  @@map("cormier_stock_usage")
+}
+
+// Cormier RMS étape 4b (D-022) — internal request DI-####: a department asks
+// the store; approve → prepare → dispatch (to « En transit ») → receive.
+model CormierStockRequest {
+  id              String    @id @default(cuid())
+  branchId        String
+  number          Int
+  ingredientId    String
+  fromLocationId  String // where the stock is taken
+  toLocationId    String // the department that asked
+  quantity        Decimal   @db.Decimal(12, 3)
+  inTransit       Decimal   @default(0) @db.Decimal(12, 3)
+  received        Decimal   @default(0) @db.Decimal(12, 3)
+  status          String // Pending Approval | Approved | Preparing | Dispatched | Received | Rejected
+  rejectReason    String?
+  clientRequestId String
+  createdById     String
+  approvedById    String?
+  dispatchedById  String?
+  receivedById    String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([branchId, number])
+  @@unique([branchId, clientRequestId])
+  @@index([branchId, status])
+  @@map("cormier_stock_requests")
+}
+
+// Losses: declared (stock leaves now) or from a void after preparation
+// (alreadyDeducted: the sale had taken it, the loss only reclassifies it).
+model CormierWaste {
+  id              String   @id @default(cuid())
+  branchId        String
+  ingredientId    String
+  locationId      String?
+  quantity        Decimal  @db.Decimal(12, 3)
+  unitCost        Decimal  @db.Decimal(12, 4)
+  reason          String
+  alreadyDeducted Boolean  @default(false)
+  voidId          String?
+  orderNumber     Int?
+  clientRequestId String?
+  createdById     String
+  createdAt       DateTime @default(now())
+
+  @@unique([branchId, clientRequestId])
+  @@index([branchId, createdAt])
+  @@index([voidId])
+  @@map("cormier_waste")
+}
+
+// Validated physical count INV-#### of one place.
+model CormierStockCount {
+  id              String   @id @default(cuid())
+  branchId        String
+  number          Int
+  locationId      String
+  lines           Json // [{ingredientId, theoretical, counted, diff, unitCost}]
+  createdById     String
+  approvedById    String
+  approvalMode    String
+  clientRequestId String
+  createdAt       DateTime @default(now())
+
+  @@unique([branchId, number])
+  @@unique([branchId, clientRequestId])
+  @@map("cormier_stock_counts")
+}
+
+// Cormier RMS étape 4c (D-023) — production lot PR-####: the inputs leave the
+// place of the prepared item, the prepared item enters it at their cost.
+model CormierProductionLot {
+  id              String   @id @default(cuid())
+  branchId        String
+  number          Int
+  ingredientId    String // prepared item produced
+  locationId      String?
+  quantity        Decimal  @db.Decimal(12, 3)
+  totalCost       Decimal  @db.Decimal(14, 2)
+  unitCost        Decimal  @db.Decimal(12, 4)
+  expiry          DateTime @db.Date
+  inputs          Json // [{ingredientId, quantity, unitCost, value}]
+  clientRequestId String
+  createdById     String
+  createdAt       DateTime @default(now())
+
+  @@unique([branchId, number])
+  @@unique([branchId, clientRequestId])
+  @@index([branchId, createdAt])
+  @@map("cormier_production_lots")
+}
+
+// Cormier RMS étape 4e (D-025) — transformation recipe: a raw item becomes
+// usable items with standard yields and cost keys (fish → fillets + trimmings).
+model CormierTransformation {
+  id            String   @id @default(cuid())
+  branchId      String
+  code          String
+  name          String
+  sourceId      String // ingredient
+  locationId    String?
+  outputs       Json // [[ingredientId, standardYield, costWeight]]
+  tolerance     Decimal  @default(3) @db.Decimal(6, 2)
+  toleranceSet  Boolean  @default(false)
+  maxHours      Int      @default(24)
+  lastYield     Decimal? @db.Decimal(10, 4)
+  isActive      Boolean  @default(true)
+  updatedAt     DateTime @updatedAt
+
+  @@unique([branchId, code])
+  @@map("cormier_transformations")
+}
+
+// TR-####: entered by one person, validated by another; stock moves at validation.
+model CormierTransformationRun {
+  id               String    @id @default(cuid())
+  branchId         String
+  number           Int
+  transformationId String
+  quantity         Decimal   @db.Decimal(12, 3)
+  amounts          Json // obtained quantity per output, same order as the recipe
+  reason           String?
+  recipe           Json // snapshot of the recipe when entered
+  status           String // Pending | Validated | Rejected
+  plan             Json? // outputs, values, yields, loss once validated
+  rejectReason     String?
+  clientRequestId  String
+  createdById      String
+  validatedById    String?
+  approvalMode     String?
+  createdAt        DateTime  @default(now())
+  validatedAt      DateTime?
+
+  @@unique([branchId, number])
+  @@unique([branchId, clientRequestId])
+  @@index([branchId, status])
+  @@map("cormier_transformation_runs")
+}
+
+// Cormier RMS étape 4f (D-026) — supplier details the V15.7 screens need.
+model CormierSupplierMeta {
+  supplierId String   @id
+  branchId   String
+  category   String?
+  currency   String   @default("HTG") // HTG | USD
+  terms      String? // Comptant, 15 jours, 30 jours…
+  leadDays   Int      @default(1)
+  rating     Decimal? @db.Decimal(3, 1)
+  updatedAt  DateTime @updatedAt
+
+  @@index([branchId])
+  @@map("cormier_supplier_meta")
+}
+
+// Reception BR-#### on top of the NodeDR goods receipt: supplier invoice
+// number, refused quantities, price gaps and matching status.
+model CormierReception {
+  id              String   @id @default(cuid())
+  branchId        String
+  number          Int
+  goodsReceiptId  String   @unique
+  supplierId      String
+  purchaseOrderId String?
+  invoiceNo       String?
+  lines           Json // [{ingredientId, delivered, rejected, accepted, unitCost, reference, lot, expiry}]
+  priceGaps       Json     @default("[]")
+  status          String // À rapprocher | Facture attendue | Écart de prix | Rapprochée
+  clientRequestId String
+  createdById     String
+  createdAt       DateTime @default(now())
+
+  @@unique([branchId, number])
+  @@unique([branchId, clientRequestId])
+  @@unique([branchId, supplierId, invoiceNo])
+  @@index([branchId, createdAt])
+  @@map("cormier_receptions")
+}
+
+// Cormier RMS étape 4f-2 (D-027) — purchasing on top of the NodeDR tables
+// (purchase requests, quotations, purchase orders, supplier invoices, payments).
+model CormierPurchaseRequestMeta {
+  purchaseRequestId String   @id
+  branchId          String
+  number            Int // DA-####
+  department        String
+  priority          String // Normale | Haute | Urgente
+  budget            Decimal? @db.Decimal(14, 2)
+  rejectReason      String?
+  clientRequestId   String
+  createdAt         DateTime @default(now())
+
+  @@unique([branchId, number])
+  @@unique([branchId, clientRequestId])
+  @@map("cormier_purchase_request_meta")
+}
+
+model CormierQuotationMeta {
+  quotationId       String   @id
+  branchId          String
+  purchaseRequestId String
+  leadDays          Int      @default(1)
+  terms             String?
+  clientRequestId   String
+  createdAt         DateTime @default(now())
+
+  @@unique([branchId, clientRequestId])
+  @@index([purchaseRequestId])
+  @@map("cormier_quotation_meta")
+}
+
+model CormierPurchaseOrderMeta {
+  purchaseOrderId   String   @id
+  branchId          String
+  purchaseRequestId String?
+  quotationId       String?
+  withoutQuote      Boolean  @default(false)
+  clientRequestId   String
+  createdAt         DateTime @default(now())
+
+  @@unique([branchId, clientRequestId])
+  @@map("cormier_purchase_order_meta")
+}
+
+// Supplier invoice matched against a reception (amount vs received value).
+model CormierInvoiceMatch {
+  supplierInvoiceId String   @id
+  branchId          String
+  receptionId       String   @unique
+  receivedValue     Decimal  @db.Decimal(14, 2)
+  gap               Decimal  @db.Decimal(14, 2)
+  clientRequestId   String
+  createdAt         DateTime @default(now())
+
+  @@unique([branchId, clientRequestId])
+  @@map("cormier_invoice_matches")
+}
+
+model CormierSupplierPaymentMeta {
+  supplierPaymentId String   @id
+  branchId          String
+  method            String // Virement | Chèque | Espèces (trésorerie) | MonCash
+  clientRequestId   String
+  createdAt         DateTime @default(now())
+
+  @@unique([branchId, clientRequestId])
+  @@map("cormier_supplier_payment_meta")
 }

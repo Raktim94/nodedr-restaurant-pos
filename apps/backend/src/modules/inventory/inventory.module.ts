@@ -58,6 +58,6 @@ import { WasteService } from './waste.service';
     PriceVarianceService,
     BranchAccessService,
   ],
-  exports: [InventoryService],
+  exports: [InventoryService, StockService, GoodsReceiptsService],
 })
 export class InventoryModule {}

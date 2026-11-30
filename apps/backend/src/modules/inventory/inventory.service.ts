@@ -353,7 +353,8 @@ export class InventoryService {
     return { restored };
   }
 
-  private async planFor(
+  // Public for Cormier RMS (per-line deduction at send, D-021).
+  async planFor(
     tx: Tx,
     lines: { menuItemId: string; quantity: number }[],
   ): Promise<StockPlan> {

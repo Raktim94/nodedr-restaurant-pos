@@ -15,7 +15,7 @@ import {
 } from '@nodedr-restaurant/types';
 import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
-import { InventoryService } from '../inventory/inventory.service';
+import { CormierStockService } from './cormier-stock.service';
 import { OrdersService } from '../orders/orders.service';
 import {
   CORMIER_SETTLED_EPSILON,
@@ -55,7 +55,7 @@ export class CormierBillingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly orders: OrdersService,
-    private readonly inventory: InventoryService,
+    private readonly stockSvc: CormierStockService,
     private readonly audit: AuditService,
     private readonly lock: CustomerLockService,
     private readonly cash: CormierCashService,
@@ -450,6 +450,14 @@ export class CormierBillingService {
         },
         { timeout: 20000 },
       );
+      if (closedOrderId) {
+        const rounds = await this.prisma.cormierRound.findMany({
+          where: { orderId: closedOrderId },
+          select: { id: true },
+        });
+        for (const r of rounds)
+          await this.stockSvc.consumeRound(user.id, branchId, r.id);
+      }
 
       await this.audit.record({
         userId: user.id,
@@ -524,15 +532,8 @@ export class CormierBillingService {
         billedAt: new Date(),
       },
     });
-    await this.inventory.deductForOrder(
-      tx,
-      branchId,
-      user.id,
-      order.id,
-      order.items
-        .filter((i) => i.status !== 'CANCELLED')
-        .map((i) => ({ menuItemId: i.menuItemId, quantity: i.quantity })),
-    );
+    // Stock left with each round when it was sent (D-021); the safety pass in
+    // pay() covers a round whose deduction failed.
   }
 
   private async result(branchId: string, orderId: string, duplicate: boolean) {

@@ -59,7 +59,29 @@ export class GoodsReceiptsService {
     if (!supplier)
       throw new BadRequestException('Supplier not found in this branch');
 
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction((tx) =>
+      this.applyGoodsReceipt(tx, branchId, userId, dto),
+    );
+  }
+
+  // The receipt itself, inside a caller's transaction (Cormier RMS records its
+  // own reception data in the same transaction, D-026).
+  async applyGoodsReceipt(
+    tx: Prisma.TransactionClient,
+    branchId: string,
+    userId: string,
+    dto: GoodsReceiptDto,
+  ) {
+    {
+      if (dto.locationId) {
+        const place = await tx.stockLocation.findFirst({
+          where: { id: dto.locationId, branchId },
+        });
+        if (!place)
+          throw new BadRequestException(
+            'Stock location not found in this branch',
+          );
+      }
       // Serializes GRN numbering without blocking foreign-key key-share locks.
       await tx.$queryRaw`SELECT id FROM branches WHERE id = ${branchId} FOR NO KEY UPDATE`;
 
@@ -167,9 +189,25 @@ export class GoodsReceiptsService {
             type: 'RECEIPT',
             quantity: item.quantity,
             note: `GRN ${grnNumber}`,
+            locationId: dto.locationId,
             createdById: userId,
           },
         });
+        if (dto.locationId)
+          await tx.stockLevel.upsert({
+            where: {
+              ingredientId_locationId: {
+                ingredientId: item.ingredientId,
+                locationId: dto.locationId,
+              },
+            },
+            create: {
+              ingredientId: item.ingredientId,
+              locationId: dto.locationId,
+              quantity: item.quantity,
+            },
+            update: { quantity: { increment: item.quantity } },
+          });
 
         // These balances were read after locking the ingredient rows above.
         // Use the real signed balance. Clamping to zero here made the cached
@@ -248,7 +286,7 @@ export class GoodsReceiptsService {
         where: { id: grn.id },
         include: { items: { include: { ingredient: true, stockBatch: true } } },
       });
-    });
+    }
   }
 
   private async nextGrnNumber(
