@@ -30,18 +30,31 @@ const PERM_FOR: Record<string, string> = {
   transfer: 'orders.cancel',
   comp: 'orders.cancel',
   refund: 'refunds.process',
+  count: 'stock.approve',
 };
-const APPROVER_PERMS = ['orders.cancel', 'refunds.process'];
+const APPROVER_PERMS = ['orders.cancel', 'refunds.process', 'stock.approve'];
 const APPROVAL_TTL_MS = 15 * 60 * 1000;
 const STARTED = new Set(['PREPARING', 'READY', 'SERVED']);
 const KEPT = 'Produit conservé / réaffecté (sans perte confirmée)';
 const LOST = 'Produit jeté / détruit (perte confirmée)';
+// Void after preparation (prototype voidDisposition, D-022): these reasons say
+// the product was served or kept; any other reason needs a manager's review.
+const NO_WASTE = new Set([
+  KEPT,
+  'Correction facturation (produit servi)',
+  'Courtoisie direction',
+]);
 
 type Target =
   | PosVoidDto['target']
   | Omit<PosTransferDto, 'approval'>
   | PosCompDto['target']
-  | RefundTarget;
+  | RefundTarget
+  | CountTarget;
+export type CountTarget = {
+  place: string;
+  lines: { ingredientId: string; counted: number }[];
+};
 type RefundTarget = { invoiceNo: string; amount: number; method: string };
 const keyOf = (target: Target) =>
   createHash('sha256').update(JSON.stringify(target)).digest('hex');
@@ -78,7 +91,9 @@ export class CormierVoidService {
                   amount: dto.payload.amount,
                   method: dto.payload.method,
                 }
-              : dto.payload,
+              : dto.action === 'count'
+                ? { place: dto.payload.place, lines: dto.payload.lines }
+                : dto.payload,
         ),
         payload: dto.payload,
         requestedById: user.id,
@@ -188,7 +203,7 @@ export class CormierVoidService {
   }
 
   /** Who approves this action: the user himself (if manager), a PIN on site, or a remote approval. */
-  private async approverFor(
+  async approverFor(
     tx: Prisma.TransactionClient,
     user: SessionUser,
     branchId: string,
@@ -289,9 +304,15 @@ export class CormierVoidService {
               ? Math.min(dto.target.qty, fresh.quantity)
               : fresh.quantity;
           const kitchenStatus = fresh.kotItems[0]?.status ?? fresh.status;
-          const loss =
-            dto.reason === LOST ||
-            (STARTED.has(kitchenStatus) && dto.reason !== KEPT);
+          const started = STARTED.has(kitchenStatus);
+          const disposition = !started
+            ? 'returned'
+            : dto.reason === LOST
+              ? 'waste'
+              : NO_WASTE.has(dto.reason)
+                ? 'none'
+                : 'review';
+          const loss = disposition === 'waste';
           let voidedItemId = fresh.id;
           if (qty < fresh.quantity) {
             // Partial void: the rest stays, a cancelled copy carries the voided quantity.
@@ -352,7 +373,7 @@ export class CormierVoidService {
               fresh.id,
               qty,
             );
-          await tx.cormierVoid.create({
+          const v = await tx.cormierVoid.create({
             data: {
               branchId,
               orderId: fresh.orderId,
@@ -364,11 +385,24 @@ export class CormierVoidService {
               comment: dto.comment || null,
               kitchenStatus,
               loss,
+              disposition,
+              reviewStatus: disposition === 'review' ? 'À vérifier' : null,
               requestedById: user.id,
               approvedById: approver.id,
               approvalMode: approver.mode,
             },
           });
+          // Thrown away after preparation: the stock the sale took becomes a loss (no new deduction).
+          if (disposition === 'waste')
+            await this.stockSvc.voidWaste(
+              tx,
+              user.id,
+              branchId,
+              v.id,
+              fresh.id,
+              qty,
+              dto.reason,
+            );
           voided.push({ name: fresh.nameSnapshot, qty, loss });
         }
         if (!voided.length)

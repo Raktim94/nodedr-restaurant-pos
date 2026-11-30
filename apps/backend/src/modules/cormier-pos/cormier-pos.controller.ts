@@ -10,6 +10,16 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import {
   approvalDecisionSchema,
+  stockCountSchema,
+  stockRequestCreateSchema,
+  stockRequestStepSchema,
+  stockWasteSchema,
+  voidReviewSchema,
+  type StockCountDto,
+  type StockRequestCreateDto,
+  type StockRequestStepDto,
+  type StockWasteDto,
+  type VoidReviewDto,
   approvalRequestSchema,
   posCompSchema,
   posRefundSchema,
@@ -59,6 +69,7 @@ import { CormierBillingService } from './cormier-billing.service';
 import { CormierCashService } from './cormier-cash.service';
 import { CormierCreditService } from './cormier-credit.service';
 import { CormierStockService } from './cormier-stock.service';
+import { CormierStoreService } from './cormier-store.service';
 import { CormierVoidService } from './cormier-void.service';
 import { CormierPosService } from './cormier-pos.service';
 
@@ -73,6 +84,7 @@ export class CormierPosController {
     private readonly credit: CormierCreditService,
     private readonly voids: CormierVoidService,
     private readonly stockSvc: CormierStockService,
+    private readonly store: CormierStoreService,
     private readonly branchAccess: BranchAccessService,
   ) {}
 
@@ -84,7 +96,68 @@ export class CormierPosController {
     @Query('branchId') branchId: string,
   ) {
     await this.branchAccess.assertAccess(u.restaurantId, branchId);
-    return this.stockSvc.view(u, branchId);
+    const stock = await this.stockSvc.view(u, branchId);
+    return { ...stock, ...(await this.store.view(u, branchId, stock.cost)) };
+  }
+
+  // --- étape 4b : mouvements du store (D-022) ---
+  @Auth()
+  @Post('stock/requests')
+  async stockRequest(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body(new ZodValidationPipe(stockRequestCreateSchema))
+    dto: StockRequestCreateDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.store.createRequest(u, branchId, dto);
+  }
+
+  @Auth()
+  @Post('stock/requests/:id')
+  async stockRequestStep(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(stockRequestStepSchema))
+    dto: StockRequestStepDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.store.stepRequest(u, branchId, id, dto);
+  }
+
+  @Auth()
+  @Post('stock/waste')
+  async stockWaste(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body(new ZodValidationPipe(stockWasteSchema)) dto: StockWasteDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.store.waste(u, branchId, dto);
+  }
+
+  @Auth()
+  @Post('stock/counts')
+  async stockCount(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body(new ZodValidationPipe(stockCountSchema)) dto: StockCountDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.store.count(u, branchId, dto);
+  }
+
+  @Auth()
+  @Post('voids/:id/review')
+  async voidReview(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(voidReviewSchema)) dto: VoidReviewDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.store.reviewVoid(u, branchId, id, dto);
   }
 
   @Auth()

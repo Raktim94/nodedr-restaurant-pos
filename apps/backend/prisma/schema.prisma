@@ -4204,6 +4204,12 @@ model CormierVoid {
   requestedById String
   approvedById  String
   approvalMode  String // pin | remote | self
+  // Étape 4b (D-022): what happened to the stock. returned | waste | none | review
+  disposition   String?
+  reviewStatus  String? // À vérifier | Perte confirmée | Sans perte
+  reviewReason  String?
+  reviewedById  String?
+  reviewedAt    DateTime?
   createdAt     DateTime @default(now())
 
   @@index([branchId, createdAt])
@@ -4280,4 +4286,73 @@ model CormierStockUsage {
   @@index([branchId, createdAt])
   @@index([roundId])
   @@map("cormier_stock_usage")
+}
+
+// Cormier RMS étape 4b (D-022) — internal request DI-####: a department asks
+// the store; approve → prepare → dispatch (to « En transit ») → receive.
+model CormierStockRequest {
+  id              String    @id @default(cuid())
+  branchId        String
+  number          Int
+  ingredientId    String
+  fromLocationId  String // where the stock is taken
+  toLocationId    String // the department that asked
+  quantity        Decimal   @db.Decimal(12, 3)
+  inTransit       Decimal   @default(0) @db.Decimal(12, 3)
+  received        Decimal   @default(0) @db.Decimal(12, 3)
+  status          String // Pending Approval | Approved | Preparing | Dispatched | Received | Rejected
+  rejectReason    String?
+  clientRequestId String
+  createdById     String
+  approvedById    String?
+  dispatchedById  String?
+  receivedById    String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([branchId, number])
+  @@unique([branchId, clientRequestId])
+  @@index([branchId, status])
+  @@map("cormier_stock_requests")
+}
+
+// Losses: declared (stock leaves now) or from a void after preparation
+// (alreadyDeducted: the sale had taken it, the loss only reclassifies it).
+model CormierWaste {
+  id              String   @id @default(cuid())
+  branchId        String
+  ingredientId    String
+  locationId      String?
+  quantity        Decimal  @db.Decimal(12, 3)
+  unitCost        Decimal  @db.Decimal(12, 4)
+  reason          String
+  alreadyDeducted Boolean  @default(false)
+  voidId          String?
+  orderNumber     Int?
+  clientRequestId String?
+  createdById     String
+  createdAt       DateTime @default(now())
+
+  @@unique([branchId, clientRequestId])
+  @@index([branchId, createdAt])
+  @@index([voidId])
+  @@map("cormier_waste")
+}
+
+// Validated physical count INV-#### of one place.
+model CormierStockCount {
+  id              String   @id @default(cuid())
+  branchId        String
+  number          Int
+  locationId      String
+  lines           Json // [{ingredientId, theoretical, counted, diff, unitCost}]
+  createdById     String
+  approvedById    String
+  approvalMode    String
+  clientRequestId String
+  createdAt       DateTime @default(now())
+
+  @@unique([branchId, number])
+  @@unique([branchId, clientRequestId])
+  @@map("cormier_stock_counts")
 }

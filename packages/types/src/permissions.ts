@@ -19,6 +19,8 @@ export const PERMISSIONS = [
   { key: "cash.manage", label: "Open, Assign and Approve Cash Register (Cormier)", category: "Orders" },
   // Cormier: open / suspend credit and prepaid accounts, approve a sale over the limit.
   { key: "credit.manage", label: "Manage Credit Accounts (Cormier)", category: "Orders" },
+  { key: "stock.request", label: "Request Stock from the Store, Declare Waste (Cormier)", category: "Inventory" },
+  { key: "stock.approve", label: "Approve Store Requests, Counts and Void Losses (Cormier)", category: "Inventory" },
   { key: "refunds.process", label: "Process Refunds", category: "Orders" },
   { key: "orders.delete", label: "Delete Past Transactions (admin password)", category: "Orders" },
   { key: "bills.print", label: "Print Bills", category: "Orders" },
@@ -122,7 +124,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<StaffRole, PermissionKey[]> = {
     "inventory.manage", "reports.access", "kds.manage",
     "reservations.manage", "customers.manage", "refunds.process",
     "attendance.manage", "delivery.manage", "staff.manage", "accounting.manage", "marketing.manage", "operations.manage",
-    "menu.price", "table.session", "ratings.view", "nfc.manage", "tax.exempt", "cash.manage", "credit.manage",
+    "menu.price", "table.session", "ratings.view", "nfc.manage", "tax.exempt", "cash.manage", "credit.manage", "stock.request", "stock.approve",
   ],
   CASHIER: [
     "table.session", "orders.create", "orders.edit", "orders.accept", "bills.print", "discounts.apply",
@@ -132,12 +134,12 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<StaffRole, PermissionKey[]> = {
   // Waiters read the menu and floor plan and run orders; they cannot edit
   // either, and have no revenue access.
   WAITER: ["table.session", "orders.create", "orders.edit", "orders.accept", "tables.view", "menu.view", "bills.print"],
-  KITCHEN_STAFF: ["kds.manage", "orders.accept", "production.record", "production.post"],
-  CHEF: ["kds.manage", "orders.accept", "menu.manage", "menu.view", "production.record", "production.post", "production.quality"],
-  BARTENDER: ["orders.create", "orders.accept", "kds.manage", "menu.view", "tables.view"],
+  KITCHEN_STAFF: ["kds.manage", "orders.accept", "production.record", "production.post", "stock.request"],
+  CHEF: ["kds.manage", "orders.accept", "menu.manage", "menu.view", "production.record", "production.post", "production.quality", "stock.request"],
+  BARTENDER: ["orders.create", "orders.accept", "kds.manage", "menu.view", "tables.view", "stock.request"],
   DELIVERY_STAFF: ["orders.edit", "delivery.manage", "delivery.rider"],
   ACCOUNTANT: ["sales.view", "dashboard.sales.view", "reports.access", "reports.financial.view", "data.export", "accounting.manage"],
-  INVENTORY_MANAGER: ["inventory.manage", "reports.access"],
+  INVENTORY_MANAGER: ["inventory.manage", "reports.access", "stock.request"],
   // Runs the Stock Journal (production, transfers, waste, corrections, quality, reversals) and can see the menu,
   // but not suppliers, purchasing, recipes or other inventory settings.
   STOCK_JOURNAL_MANAGER: ["journal.manage", "menu.view"],

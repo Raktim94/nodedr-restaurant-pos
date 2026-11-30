@@ -212,6 +212,68 @@ export class CormierStockService {
     );
   }
 
+  // Usage rows of a sent line; a line split off later (partial void, courtesy,
+  // transfer) falls back to the sent line of the same product on the order.
+  private async usageFor(tx: Tx, orderItemId: string) {
+    const rows = await tx.cormierStockUsage.findMany({
+      where: { orderItemId },
+      orderBy: { ingredientId: 'asc' },
+    });
+    if (rows.length) return rows;
+    const line = await tx.orderItem.findUnique({ where: { id: orderItemId } });
+    if (!line) return [];
+    return (
+      await tx.cormierStockUsage.findMany({
+        where: { orderId: line.orderId, menuItemId: line.menuItemId },
+        orderBy: [{ createdAt: 'asc' }, { ingredientId: 'asc' }],
+      })
+    ).filter((u) => Number(u.returned) < Number(u.quantity));
+  }
+
+  // Void after preparation, product thrown away (D-022): what the sale took is
+  // recorded as a loss. Nothing more leaves the stock.
+  async voidWaste(
+    tx: Tx,
+    userId: string,
+    branchId: string,
+    voidId: string,
+    orderItemId: string,
+    qty: number,
+    reason: string,
+  ) {
+    const rows = await this.usageFor(tx, orderItemId);
+    const seen = new Set<string>();
+    for (const u of rows) {
+      if (seen.has(u.ingredientId)) continue;
+      seen.add(u.ingredientId);
+      const q = r3(
+        Math.min(
+          Number(u.perUnit) * qty,
+          Number(u.quantity) - Number(u.returned),
+        ),
+      );
+      if (q <= 0) continue;
+      const round = await tx.cormierRound.findUnique({
+        where: { id: u.roundId },
+        select: { number: true },
+      });
+      await tx.cormierWaste.create({
+        data: {
+          branchId,
+          ingredientId: u.ingredientId,
+          locationId: u.locationId,
+          quantity: q,
+          unitCost: u.unitCost,
+          reason: `Void CMD-${round?.number ?? ''} · ${reason}`,
+          alreadyDeducted: true,
+          voidId,
+          orderNumber: round?.number ?? null,
+          createdById: userId,
+        },
+      });
+    }
+  }
+
   // Void before the kitchen started: the ingredients go back to their place.
   // `orderItemId` is the line that was sent (the original, before any split).
   async returnLine(
@@ -221,23 +283,7 @@ export class CormierStockService {
     orderItemId: string,
     qty: number,
   ) {
-    let rows = await tx.cormierStockUsage.findMany({
-      where: { orderItemId },
-      orderBy: { ingredientId: 'asc' },
-    });
-    if (!rows.length) {
-      // A line split off by a courtesy or a transfer: use the sent line of the same product.
-      const line = await tx.orderItem.findUnique({
-        where: { id: orderItemId },
-      });
-      if (line)
-        rows = (
-          await tx.cormierStockUsage.findMany({
-            where: { orderId: line.orderId, menuItemId: line.menuItemId },
-            orderBy: [{ createdAt: 'asc' }, { ingredientId: 'asc' }],
-          })
-        ).filter((u) => Number(u.returned) < Number(u.quantity));
-    }
+    const rows = await this.usageFor(tx, orderItemId);
     for (const u of rows) {
       const back = r3(
         Math.min(
