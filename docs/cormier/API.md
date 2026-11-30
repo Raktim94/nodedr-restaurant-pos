@@ -51,6 +51,11 @@ Les commandes renvoient `serviceZone` (`id`, `name`, …) dans la liste des comm
 | POST | `/api/v1/cormier/pos/accounts/:id/status` | `credit.manage` | `{status: Actif|Suspendu}` |
 | POST | `/api/v1/cormier/pos/accounts/:id/payments` | `bills.print` ou `credit.manage` | `{clientRequestId, method, currency, amount, reference}` : créance ou acompte ; espèces → caisse ouverte |
 | — | paiement de fiche | | lignes `Crédit` (`accountId` obligatoire) et `Compte prépayé` (compte du client) dans `/customers/:id/payments` |
+| POST | `/api/v1/cormier/pos/void` | `orders.create` (+ approbation) | `{target: {lineId, qty} | {roundId} | {ticketId}, reason, comment?, approval?: {approverId, pin} | {requestId}}` |
+| POST | `/api/v1/cormier/pos/rounds/:id/drop` | `orders.create` | Retire une commande en Hold (jamais partie en cuisine) |
+| POST | `/api/v1/cormier/pos/transfer` | `orders.create` (+ approbation si paiement) | `{from, to, lines?, approval?}` : fiche entière ou lignes |
+| POST / GET | `/api/v1/cormier/pos/approvals` | `orders.create` / session | Demande d'autorisation à distance ; liste (responsable : toutes, sinon les siennes) |
+| POST | `/api/v1/cormier/pos/approvals/:id/decide` | `orders.cancel` | `{decision: approved|rejected}` ; valable 15 min, une fois |
 | POST | `/api/v1/cormier/pos/cash/close` | `bills.print` + caissier assigné ou `cash.manage` | `{countedHtg, countedUsd, reason?}` → rapport Z ; écart : motif + `cash.manage` |
 
 ## Endpoints Cormier prévus

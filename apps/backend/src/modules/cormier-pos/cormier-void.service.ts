@@ -1,0 +1,613 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
+import { createHash } from 'crypto';
+import type {
+  ApprovalProof,
+  ApprovalRequestDto,
+  PosTransferDto,
+  PosVoidDto,
+  SessionUser,
+} from '@nodedr-restaurant/types';
+import { AuditService } from '../../audit/audit.service';
+import { PrismaService } from '../../prisma/prisma.service';
+import { CustomerLockService } from './customer-lock.service';
+
+const APPROVER_PERMISSION = 'orders.cancel';
+const APPROVAL_TTL_MS = 15 * 60 * 1000;
+const STARTED = new Set(['PREPARING', 'READY', 'SERVED']);
+const KEPT = 'Produit conservé / réaffecté (sans perte confirmée)';
+const LOST = 'Produit jeté / détruit (perte confirmée)';
+
+type Target = PosVoidDto['target'] | Omit<PosTransferDto, 'approval'>;
+const keyOf = (target: Target) =>
+  createHash('sha256').update(JSON.stringify(target)).digest('hex');
+
+// Cormier RMS — void of items already sent to the kitchen or bar (étape 3c,
+// D-019). Always approved by a holder of orders.cancel: on site with their
+// PIN, or from their own device (request valid 15 minutes, used once). The
+// line stays on the fiche, struck out; its kitchen ticket shows « Annulé »; a
+// started or discarded item is recorded as a loss for the Food Cost.
+@Injectable()
+export class CormierVoidService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly lock: CustomerLockService,
+  ) {}
+
+  // --- approvals ---
+
+  async request(user: SessionUser, branchId: string, dto: ApprovalRequestDto) {
+    const a = await this.prisma.cormierApproval.create({
+      data: {
+        branchId,
+        action: dto.action,
+        label: dto.label,
+        targetKey: keyOf(
+          dto.action === 'void' ? dto.payload.target : dto.payload,
+        ),
+        payload: dto.payload,
+        requestedById: user.id,
+      },
+    });
+    await this.audit.record({
+      userId: user.id,
+      action: 'cormier.approval_requested',
+      entity: 'CormierApproval',
+      entityId: a.id,
+      metadata: { action: dto.action, label: dto.label },
+    });
+    return { id: a.id, status: a.status };
+  }
+
+  async list(user: SessionUser, branchId: string) {
+    await this.prisma.cormierApproval.updateMany({
+      where: {
+        branchId,
+        status: 'approved',
+        decidedAt: { lt: new Date(Date.now() - APPROVAL_TTL_MS) },
+      },
+      data: { status: 'expired' },
+    });
+    const approver = user.permissions.includes(APPROVER_PERMISSION);
+    const rows = await this.prisma.cormierApproval.findMany({
+      where: {
+        branchId,
+        createdAt: { gte: new Date(Date.now() - 12 * 3600 * 1000) },
+        ...(approver ? {} : { requestedById: user.id }),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    const names = new Map(
+      (
+        await this.prisma.user.findMany({
+          where: {
+            id: {
+              in: [
+                ...new Set(
+                  rows.flatMap((r) => [r.requestedById, r.decidedById ?? '']),
+                ),
+              ],
+            },
+          },
+          select: { id: true, name: true },
+        })
+      ).map((u) => [u.id, u.name]),
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      action: r.action,
+      label: r.label,
+      payload: r.payload,
+      status: r.status,
+      by: names.get(r.requestedById) ?? '',
+      byId: r.requestedById,
+      decidedBy: r.decidedById ? (names.get(r.decidedById) ?? '') : null,
+      at: r.createdAt.toISOString(),
+    }));
+  }
+
+  async decide(
+    user: SessionUser,
+    branchId: string,
+    id: string,
+    decision: 'approved' | 'rejected',
+  ) {
+    if (!user.permissions.includes(APPROVER_PERMISSION))
+      throw new ForbiddenException('Manager permission required');
+    const a = await this.prisma.cormierApproval.findFirst({
+      where: { id, branchId },
+    });
+    if (!a) throw new NotFoundException('Request not found');
+    if (a.requestedById === user.id)
+      throw new ForbiddenException('You cannot approve your own request');
+    const r = await this.prisma.cormierApproval.updateMany({
+      where: { id, status: 'pending' },
+      data: { status: decision, decidedById: user.id, decidedAt: new Date() },
+    });
+    if (!r.count) throw new ConflictException('Request already decided');
+    await this.audit.record({
+      userId: user.id,
+      action:
+        decision === 'approved'
+          ? 'cormier.approval_granted'
+          : 'cormier.approval_rejected',
+      entity: 'CormierApproval',
+      entityId: id,
+      metadata: {
+        action: a.action,
+        label: a.label,
+        requestedById: a.requestedById,
+      },
+    });
+    return { id, status: decision };
+  }
+
+  /** Who approves this action: the user himself (if manager), a PIN on site, or a remote approval. */
+  private async approverFor(
+    tx: Prisma.TransactionClient,
+    user: SessionUser,
+    branchId: string,
+    target: Target,
+    proof?: ApprovalProof,
+  ): Promise<{ id: string; mode: 'self' | 'pin' | 'remote' }> {
+    if (!proof) {
+      if (user.permissions.includes(APPROVER_PERMISSION))
+        return { id: user.id, mode: 'self' };
+      throw new ForbiddenException({
+        code: 'APPROVAL_REQUIRED',
+        message: 'A manager must approve this void',
+      });
+    }
+    if ('requestId' in proof) {
+      const a = await tx.cormierApproval.findFirst({
+        where: { id: proof.requestId, branchId },
+      });
+      if (!a || a.requestedById !== user.id || a.targetKey !== keyOf(target))
+        throw new ForbiddenException({
+          code: 'APPROVAL_INVALID',
+          message: 'Approval does not match this action',
+        });
+      if (
+        a.status !== 'approved' ||
+        !a.decidedAt ||
+        Date.now() - a.decidedAt.getTime() > APPROVAL_TTL_MS
+      )
+        throw new ForbiddenException({
+          code: 'APPROVAL_INVALID',
+          message: 'Approval not granted, used or expired',
+        });
+      const used = await tx.cormierApproval.updateMany({
+        where: { id: a.id, status: 'approved' },
+        data: { status: 'used', usedAt: new Date() },
+      });
+      if (!used.count)
+        throw new ForbiddenException({
+          code: 'APPROVAL_INVALID',
+          message: 'Approval already used',
+        });
+      return { id: a.decidedById!, mode: 'remote' };
+    }
+    if (proof.approverId === user.id)
+      throw new ForbiddenException({
+        code: 'APPROVAL_INVALID',
+        message: 'Another person must approve',
+      });
+    const approver = await tx.user.findFirst({
+      where: {
+        id: proof.approverId,
+        restaurantId: user.restaurantId,
+        isActive: true,
+        pinHash: { not: null },
+        branches: { some: { branchId } },
+        role: {
+          permissions: { some: { permission: { key: APPROVER_PERMISSION } } },
+        },
+      },
+      select: { id: true, pinHash: true },
+    });
+    if (!approver || !(await bcrypt.compare(proof.pin, approver.pinHash!)))
+      throw new ForbiddenException({
+        code: 'APPROVAL_PIN',
+        message: 'Incorrect manager PIN',
+      });
+    return { id: approver.id, mode: 'pin' };
+  }
+
+  // --- void ---
+
+  async void(user: SessionUser, branchId: string, dto: PosVoidDto) {
+    const lines = await this.linesOf(branchId, dto.target);
+    const order = await this.prisma.order.findFirst({
+      where: { id: lines[0].orderId, branchId },
+      select: { id: true, status: true, customerId: true, orderNumber: true },
+    });
+    if (!order || order.status !== 'OPEN')
+      throw new ConflictException('Closed invoice: use a refund instead');
+    return this.lock.run(order.customerId ?? order.id, async () => {
+      const done = await this.prisma.$transaction(async (tx) => {
+        const approver = await this.approverFor(
+          tx,
+          user,
+          branchId,
+          dto.target,
+          dto.approval,
+        );
+        const voided: { name: string; qty: number; loss: boolean }[] = [];
+        for (const l of lines) {
+          const fresh = await tx.orderItem.findUnique({
+            where: { id: l.id },
+            include: { kotItems: true },
+          });
+          if (!fresh || fresh.status === 'CANCELLED') continue;
+          const qty =
+            'lineId' in dto.target
+              ? Math.min(dto.target.qty, fresh.quantity)
+              : fresh.quantity;
+          const kitchenStatus = fresh.kotItems[0]?.status ?? fresh.status;
+          const loss =
+            dto.reason === LOST ||
+            (STARTED.has(kitchenStatus) && dto.reason !== KEPT);
+          let voidedItemId = fresh.id;
+          if (qty < fresh.quantity) {
+            // Partial void: the rest stays, a cancelled copy carries the voided quantity.
+            await tx.orderItem.update({
+              where: { id: fresh.id },
+              data: {
+                quantity: fresh.quantity - qty,
+                lineTotal:
+                  Number(fresh.unitPriceSnapshot) * (fresh.quantity - qty),
+              },
+            });
+            const copy = await tx.orderItem.create({
+              data: {
+                orderId: fresh.orderId,
+                menuItemId: fresh.menuItemId,
+                nameSnapshot: fresh.nameSnapshot,
+                unitPriceSnapshot: fresh.unitPriceSnapshot,
+                taxRateSnapshot: fresh.taxRateSnapshot,
+                quantity: qty,
+                lineTotal: Number(fresh.unitPriceSnapshot) * qty,
+                kitchenNote: fresh.kitchenNote,
+                status: 'CANCELLED',
+              },
+            });
+            voidedItemId = copy.id;
+            if (fresh.kotItems[0])
+              await tx.kotItem.create({
+                data: {
+                  kotId: fresh.kotItems[0].kotId,
+                  orderItemId: copy.id,
+                  status: 'CANCELLED',
+                },
+              });
+            const round = await tx.cormierRound.findFirst({
+              where: { orderItemIds: { has: fresh.id } },
+            });
+            if (round)
+              await tx.cormierRound.update({
+                where: { id: round.id },
+                data: { orderItemIds: [...round.orderItemIds, copy.id] },
+              });
+          } else {
+            await tx.orderItem.update({
+              where: { id: fresh.id },
+              data: { status: 'CANCELLED' },
+            });
+            await tx.kotItem.updateMany({
+              where: { orderItemId: fresh.id },
+              data: { status: 'CANCELLED' },
+            });
+          }
+          await tx.cormierVoid.create({
+            data: {
+              branchId,
+              orderId: fresh.orderId,
+              orderItemId: voidedItemId,
+              menuItemId: fresh.menuItemId,
+              quantity: qty,
+              unitPrice: fresh.unitPriceSnapshot,
+              reason: dto.reason,
+              comment: dto.comment || null,
+              kitchenStatus,
+              loss,
+              requestedById: user.id,
+              approvedById: approver.id,
+              approvalMode: approver.mode,
+            },
+          });
+          voided.push({ name: fresh.nameSnapshot, qty, loss });
+        }
+        if (!voided.length)
+          throw new ConflictException('Nothing left to cancel');
+        await CormierVoidService.syncCancelled(tx, order.id);
+        // A ticket with every line cancelled is cancelled.
+        const kots = await tx.kot.findMany({
+          where: { orderId: order.id, status: { not: 'CANCELLED' } },
+          include: { items: { select: { status: true } } },
+        });
+        const dead = kots.filter(
+          (k) =>
+            k.items.length && k.items.every((i) => i.status === 'CANCELLED'),
+        );
+        if (dead.length)
+          await tx.kot.updateMany({
+            where: { id: { in: dead.map((k) => k.id) } },
+            data: { status: 'CANCELLED' },
+          });
+        return { approver, voided };
+      });
+      await this.audit.record({
+        userId: user.id,
+        action: 'cormier.void',
+        entity: 'Order',
+        entityId: order.id,
+        metadata: {
+          orderNumber: order.orderNumber,
+          items: done.voided,
+          reason: dto.reason,
+          comment: dto.comment,
+          approvedById: done.approver.id,
+          approvalMode: done.approver.mode,
+        },
+      });
+      return { voided: done.voided };
+    });
+  }
+
+  private async linesOf(branchId: string, target: PosVoidDto['target']) {
+    let ids: string[] = [];
+    if ('lineId' in target) ids = [target.lineId];
+    else if ('roundId' in target) {
+      const r = await this.prisma.cormierRound.findFirst({
+        where: { id: target.roundId, branchId },
+      });
+      if (!r) throw new NotFoundException('Round not found');
+      if (r.hold)
+        throw new BadRequestException(
+          'Held round: delete it from the fiche, no approval needed',
+        );
+      ids = r.orderItemIds;
+    } else {
+      const k = await this.prisma.kot.findFirst({
+        where: { id: target.ticketId, order: { branchId } },
+        include: { items: true },
+      });
+      if (!k) throw new NotFoundException('Ticket not found');
+      ids = k.items.map((i) => i.orderItemId);
+    }
+    const lines = await this.prisma.orderItem.findMany({
+      where: {
+        id: { in: ids },
+        order: { branchId },
+        status: { not: 'CANCELLED' },
+      },
+      select: { id: true, orderId: true },
+    });
+    if (!lines.length) throw new NotFoundException('Nothing to cancel');
+    return lines;
+  }
+
+  /**
+   * NodeDR moves every line of a ticket with the ticket (accept, prepare…);
+   * a voided line must stay cancelled on the kitchen side.
+   */
+  static async syncCancelled(
+    tx: Prisma.TransactionClient | PrismaService,
+    orderId: string,
+  ) {
+    await tx.kotItem.updateMany({
+      where: {
+        orderItem: { orderId, status: 'CANCELLED' },
+        status: { not: 'CANCELLED' },
+      },
+      data: { status: 'CANCELLED' },
+    });
+  }
+
+  /** A held round never reached the kitchen: it can simply be removed. */
+  async dropHeld(user: SessionUser, branchId: string, roundId: string) {
+    const r = await this.prisma.cormierRound.findFirst({
+      where: { id: roundId, branchId, hold: true, orderId: null },
+    });
+    if (!r) throw new NotFoundException('Held round not found');
+    await this.prisma.cormierRound.delete({ where: { id: r.id } });
+    await this.audit.record({
+      userId: user.id,
+      action: 'cormier.held_round_removed',
+      entity: 'CormierRound',
+      entityId: r.id,
+      metadata: { no: r.number, customerId: r.customerId },
+    });
+    return { ok: true };
+  }
+
+  // --- transfer between fiches (error on the customer) ---
+
+  /**
+   * Moves a whole fiche, or some sent lines, to another customer. Free while
+   * neither fiche has a payment; with a payment on either side a manager
+   * approves (D-019). Kitchen tickets follow a whole fiche.
+   */
+  async transfer(user: SessionUser, branchId: string, dto: PosTransferDto) {
+    if (dto.from === dto.to) throw new BadRequestException('Same customer');
+    const [from, to] = await Promise.all(
+      [dto.from, dto.to].map((id) =>
+        this.prisma.customer.findFirst({
+          where: { id, branchId },
+          select: { id: true, name: true },
+        }),
+      ),
+    );
+    if (!from || !to) throw new NotFoundException('Customer not found');
+    const target = {
+      from: dto.from,
+      to: dto.to,
+      ...(dto.lines ? { lines: dto.lines } : {}),
+    };
+    const [a, b] = [dto.from, dto.to].sort();
+    return this.lock.run(a, () =>
+      this.lock.run(b, async () => {
+        const done = await this.prisma.$transaction(async (tx) => {
+          const openOf = (customerId: string) =>
+            tx.order.findFirst({
+              where: { branchId, customerId, status: 'OPEN' },
+              include: {
+                cormierPayments: { select: { id: true } },
+                items: { select: { id: true, status: true } },
+              },
+              orderBy: { createdAt: 'desc' },
+            });
+          const src = await openOf(dto.from);
+          const dst = await openOf(dto.to);
+          const held = await tx.cormierRound.count({
+            where: {
+              branchId,
+              customerId: dto.from,
+              hold: true,
+              orderId: null,
+            },
+          });
+          if (!src && !held)
+            throw new NotFoundException('No open fiche to transfer');
+          const paid =
+            (src?.cormierPayments.length ?? 0) +
+              (dst?.cormierPayments.length ?? 0) >
+            0;
+          const approver = paid
+            ? await this.approverFor(tx, user, branchId, target, dto.approval)
+            : { id: user.id, mode: 'self' as const };
+
+          if (dto.lines) {
+            if (!src)
+              throw new NotFoundException('No sent lines on this fiche');
+            if (!dst)
+              throw new BadRequestException({
+                code: 'TRANSFER_NEEDS_FICHE',
+                message:
+                  'Open a fiche for this customer first, or transfer the whole fiche',
+              });
+            const ok = new Set(
+              src.items
+                .filter((i) => i.status !== 'CANCELLED')
+                .map((i) => i.id),
+            );
+            if (!dto.lines.every((id) => ok.has(id)))
+              throw new BadRequestException('Line not on this fiche');
+            if (dto.lines.length === ok.size)
+              throw new BadRequestException(
+                'All lines: transfer the whole fiche instead',
+              );
+            await tx.orderItem.updateMany({
+              where: { id: { in: dto.lines } },
+              data: { orderId: dst.id },
+            });
+            const rounds = await tx.cormierRound.findMany({
+              where: { orderId: src.id },
+            });
+            for (const r of rounds)
+              if (r.orderItemIds.some((id) => dto.lines!.includes(id)))
+                await tx.cormierRound.update({
+                  where: { id: r.id },
+                  data: {
+                    orderItemIds: r.orderItemIds.filter(
+                      (id) => !dto.lines!.includes(id),
+                    ),
+                  },
+                });
+            // The moved lines become one round on the destination fiche (same number + « T »).
+            const last = await tx.cormierRound.aggregate({
+              where: { branchId },
+              _max: { number: true },
+            });
+            await tx.cormierRound.create({
+              data: {
+                branchId,
+                customerId: dto.to,
+                orderId: dst.id,
+                number: (last._max.number ?? 4100) + 1,
+                orderItemIds: dto.lines,
+                createdById: user.id,
+                clientRequestId: `transfer-${Date.now()}-${dto.lines[0]}`,
+                sentAt: new Date(),
+              },
+            });
+            return { approver, moved: dto.lines.length, whole: false };
+          }
+
+          // Whole fiche.
+          await tx.cormierRound.updateMany({
+            where: {
+              branchId,
+              customerId: dto.from,
+              hold: true,
+              orderId: null,
+            },
+            data: { customerId: dto.to },
+          });
+          if (src && !dst) {
+            await tx.order.update({
+              where: { id: src.id },
+              data: {
+                customerId: dto.to,
+                guestName: (to.name ?? '').slice(0, 60),
+              },
+            });
+            await tx.cormierRound.updateMany({
+              where: { orderId: src.id },
+              data: { customerId: dto.to },
+            });
+          } else if (src && dst) {
+            await tx.orderItem.updateMany({
+              where: { orderId: src.id },
+              data: { orderId: dst.id },
+            });
+            await tx.kot.updateMany({
+              where: { orderId: src.id },
+              data: { orderId: dst.id },
+            });
+            await tx.cormierRound.updateMany({
+              where: { orderId: src.id },
+              data: { orderId: dst.id, customerId: dto.to },
+            });
+            await tx.cormierPayment.updateMany({
+              where: { orderId: src.id },
+              data: { orderId: dst.id },
+            });
+            await tx.cormierOrderBilling.deleteMany({
+              where: { orderId: src.id },
+            });
+            await tx.order.update({
+              where: { id: src.id },
+              data: { status: 'CANCELLED' },
+            });
+          }
+          return { approver, moved: src?.items.length ?? 0, whole: true };
+        });
+        await this.audit.record({
+          userId: user.id,
+          action: done.whole
+            ? 'cormier.fiche_transferred'
+            : 'cormier.lines_transferred',
+          entity: 'Customer',
+          entityId: dto.from,
+          metadata: {
+            to: dto.to,
+            lines: dto.lines,
+            approvedById: done.approver.id,
+            approvalMode: done.approver.mode,
+          },
+        });
+        return { moved: done.moved, whole: done.whole };
+      }),
+    );
+  }
+}

@@ -9,6 +9,14 @@ import {
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
+  approvalDecisionSchema,
+  approvalRequestSchema,
+  posTransferSchema,
+  posVoidSchema,
+  type PosTransferDto,
+  type ApprovalDecisionDto,
+  type ApprovalRequestDto,
+  type PosVoidDto,
   accountPaymentSchema,
   creditAccountSchema,
   creditStatusSchema,
@@ -46,6 +54,7 @@ import { BranchAccessService } from '../../common/services/branch-access.service
 import { CormierBillingService } from './cormier-billing.service';
 import { CormierCashService } from './cormier-cash.service';
 import { CormierCreditService } from './cormier-credit.service';
+import { CormierVoidService } from './cormier-void.service';
 import { CormierPosService } from './cormier-pos.service';
 
 // Cormier RMS — POS of the V15.7 interface (étape 2).
@@ -57,6 +66,7 @@ export class CormierPosController {
     private readonly billing: CormierBillingService,
     private readonly cash: CormierCashService,
     private readonly credit: CormierCreditService,
+    private readonly voids: CormierVoidService,
     private readonly branchAccess: BranchAccessService,
   ) {}
 
@@ -284,5 +294,75 @@ export class CormierPosController {
   ) {
     await this.branchAccess.assertAccess(u.restaurantId, branchId);
     return this.credit.collect(u, branchId, id, body);
+  }
+
+  // --- Annulations et approbations (étape 3c) ---
+
+  @Auth('orders.create')
+  @Post('void')
+  async voidItems(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body(new ZodValidationPipe(posVoidSchema)) body: PosVoidDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.voids.void(u, branchId, body);
+  }
+
+  @Auth('orders.create')
+  @Post('rounds/:id/drop')
+  async dropHeld(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.voids.dropHeld(u, branchId, id);
+  }
+
+  @Auth('orders.create')
+  @Post('approvals')
+  async askApproval(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body(new ZodValidationPipe(approvalRequestSchema))
+    body: ApprovalRequestDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.voids.request(u, branchId, body);
+  }
+
+  @Auth()
+  @Get('approvals')
+  async approvals(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.voids.list(u, branchId);
+  }
+
+  @Auth('orders.cancel')
+  @Post('approvals/:id/decide')
+  async decide(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(approvalDecisionSchema))
+    body: ApprovalDecisionDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.voids.decide(u, branchId, id, body.decision);
+  }
+
+  @Auth('orders.create')
+  @Post('transfer')
+  async transfer(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body(new ZodValidationPipe(posTransferSchema)) body: PosTransferDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.voids.transfer(u, branchId, body);
   }
 }

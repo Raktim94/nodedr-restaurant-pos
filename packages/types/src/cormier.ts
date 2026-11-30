@@ -208,3 +208,62 @@ export const accountPaymentSchema = z.object({
   reference: z.string().trim().min(2).max(80),
 });
 export type AccountPaymentDto = z.infer<typeof accountPaymentSchema>;
+
+// --- Annulations et approbations (étape 3c) ---------------------------------
+
+export const CORMIER_VOID_REASONS = [
+  "Erreur de saisie",
+  "Client a changé d'avis",
+  "Produit indisponible",
+  "Problème qualité",
+  "Retard de service",
+  "Courtoisie direction",
+  "Correction facturation (produit servi)",
+  "Produit conservé / réaffecté (sans perte confirmée)",
+  "Produit jeté / détruit (perte confirmée)",
+] as const;
+
+/** On-site PIN of a manager, or an approval already granted from another device. */
+export const approvalProofSchema = z.union([
+  z.object({ approverId: z.string().min(1), pin: z.string().regex(/^\d{4,8}$/) }),
+  z.object({ requestId: z.string().min(1) }),
+]);
+export type ApprovalProof = z.infer<typeof approvalProofSchema>;
+
+export const posVoidSchema = z.object({
+  target: z.union([
+    z.object({ lineId: z.string().min(1), qty: z.number().int().positive().max(500) }),
+    z.object({ roundId: z.string().min(1) }),
+    z.object({ ticketId: z.string().min(1) }),
+  ]),
+  reason: z.enum(CORMIER_VOID_REASONS),
+  comment: z.string().trim().max(200).optional(),
+  approval: approvalProofSchema.optional(),
+});
+export type PosVoidDto = z.infer<typeof posVoidSchema>;
+
+export const posTransferSchema = z.object({
+  from: z.string().min(1),
+  to: z.string().min(1),
+  /** Order item ids to move; absent = the whole fiche. */
+  lines: z.array(z.string().min(1)).min(1).max(100).optional(),
+  approval: approvalProofSchema.optional(),
+});
+export type PosTransferDto = z.infer<typeof posTransferSchema>;
+
+export const approvalRequestSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("void"),
+    label: z.string().trim().min(2).max(120),
+    payload: posVoidSchema.omit({ approval: true }),
+  }),
+  z.object({
+    action: z.literal("transfer"),
+    label: z.string().trim().min(2).max(120),
+    payload: posTransferSchema.omit({ approval: true }),
+  }),
+]);
+export type ApprovalRequestDto = z.infer<typeof approvalRequestSchema>;
+
+export const approvalDecisionSchema = z.object({ decision: z.enum(["approved", "rejected"]) });
+export type ApprovalDecisionDto = z.infer<typeof approvalDecisionSchema>;

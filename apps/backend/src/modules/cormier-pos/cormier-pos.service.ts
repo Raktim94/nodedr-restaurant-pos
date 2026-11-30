@@ -16,6 +16,7 @@ import { OrdersService } from '../orders/orders.service';
 import { CormierBillingService } from './cormier-billing.service';
 import { CormierCashService } from './cormier-cash.service';
 import { CormierCreditService } from './cormier-credit.service';
+import { CormierVoidService } from './cormier-void.service';
 import { CustomerLockService } from './customer-lock.service';
 import { ficheTotals } from './cormier-pos.totals';
 
@@ -173,12 +174,20 @@ export class CormierPosService {
     const seeFull = user.permissions.includes('customers.manage');
     const openByCustomer = new Map(orders.map((o) => [o.customerId!, o]));
 
+    const voidWhy = new Map(
+      (
+        await this.prisma.cormierVoid.findMany({
+          where: { orderId: { in: orders.map((o) => o.id) } },
+          select: { orderItemId: true, reason: true },
+        })
+      ).map((v) => [v.orderItemId, v.reason]),
+    );
     const accounts: Record<string, unknown> = {};
     const tickets: unknown[] = [];
     for (const o of orders) {
       const cid = o.customerId!;
       const rounds = [
-        ...this.roundsOf(o, names),
+        ...this.roundsOf(voidWhy, o, names),
         ...held
           .filter((r) => r.customerId === cid)
           .map((r) => this.heldRound(r, names, prices)),
@@ -353,6 +362,7 @@ export class CormierPosService {
   }
 
   private roundsOf(
+    voidWhy: Map<string, string>,
     o: Awaited<ReturnType<CormierPosService['openOrders']>>[number],
     names: Map<string, string>,
   ) {
@@ -378,7 +388,9 @@ export class CormierPosService {
               q: i.quantity,
               note: i.kitchenNote ?? undefined,
               unitPrice: Number(i.unitPriceSnapshot),
-              ...(i.status === 'CANCELLED' ? { void: { why: 'Annulé' } } : {}),
+              ...(i.status === 'CANCELLED'
+                ? { void: { why: voidWhy.get(i.id) ?? 'Annulé' } }
+                : {}),
             })),
         };
       });
@@ -726,11 +738,17 @@ export class CormierPosService {
     kotId: string,
     status: string,
   ) {
-    return this.orders.updateKotStatus(
+    const r = await this.orders.updateKotStatus(
       branchId,
       kotId,
       status.toUpperCase(),
       user.id,
     );
+    const kot = await this.prisma.kot.findUnique({
+      where: { id: kotId },
+      select: { orderId: true },
+    });
+    if (kot) await CormierVoidService.syncCancelled(this.prisma, kot.orderId);
+    return r;
   }
 }
