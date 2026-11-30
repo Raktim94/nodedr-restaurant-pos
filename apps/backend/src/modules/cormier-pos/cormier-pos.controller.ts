@@ -75,6 +75,10 @@ import { CormierCreditService } from './cormier-credit.service';
 import { CormierStockService } from './cormier-stock.service';
 import { CormierStoreService } from './cormier-store.service';
 import { CormierProductionService } from './cormier-production.service';
+import {
+  CormierFoodCostService,
+  type Period,
+} from './cormier-foodcost.service';
 import { CormierVoidService } from './cormier-void.service';
 import { CormierPosService } from './cormier-pos.service';
 
@@ -91,6 +95,7 @@ export class CormierPosController {
     private readonly stockSvc: CormierStockService,
     private readonly store: CormierStoreService,
     private readonly production: CormierProductionService,
+    private readonly foodCostSvc: CormierFoodCostService,
     private readonly branchAccess: BranchAccessService,
   ) {}
 
@@ -108,6 +113,18 @@ export class CormierPosController {
       ...(await this.store.view(u, branchId, stock.cost)),
       ...(await this.production.view(branchId, stock.cost)),
     };
+  }
+
+  // --- étape 4d : food cost réel par département (D-024) ---
+  @Auth()
+  @Get('stock/foodcost')
+  async foodCost(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Query('period') period: Period = 'week',
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.foodCostSvc.report(u, branchId, period);
   }
 
   // --- étape 4c : règles de stock et production (D-023) ---

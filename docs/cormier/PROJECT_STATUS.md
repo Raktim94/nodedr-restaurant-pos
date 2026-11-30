@@ -33,6 +33,8 @@ Mis à jour : 29/11/2026 · Référence upstream : `77ed261` (NodeDR v1.47.0-3)
 | Parcours store (Chrome) | 30/11/2026 | Cloud Claude | Chef : DI riz Store → Grill ; responsable de salle : approbation, poisson renvoyé pour qualité « À vérifier », avis « Contrôler le lot » ; store : préparer, expédier ; chef : réception ; Mouvements avec les transferts |
 | Backend e2e règles et production (TEST 15/16 sans double déduction) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **3/3** (cormier 52/52) |
 | Parcours production (Chrome) | 30/11/2026 | Cloud Claude | Chef : lot PR-0001 de 3 L de sauce créole, intrants listés, coûts masqués ; fenêtre « Produire » |
+| Backend e2e food cost (TEST 20 : vente, courtoisie, annulé après préparation, perte, comptage) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **1/1** (cormier 53/53) |
+| Écran Food cost (Chrome) | 30/11/2026 | Cloud Claude | Direction : semaine vide (lundi), mois avec Grill, Bar et Cuisine principale ; écarts valorisés |
 | Matériel (T27) | — | — | Non exécutés |
 
 ## Fonctionnalités

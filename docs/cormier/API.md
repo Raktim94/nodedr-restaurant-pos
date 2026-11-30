@@ -65,6 +65,7 @@ Les commandes renvoient `serviceZone` (`id`, `name`, …) dans la liste des comm
 | POST | `/api/v1/cormier/pos/stock/rules/:menuItemId` | `menu.price` | `{type: recipe|direct|none, lines: [[ingredientId, qté]], reason}` (D-023) |
 | POST | `/api/v1/cormier/pos/stock/production` | `production.record` ou `inventory.manage` | `{clientRequestId, ingredientId, quantity, expiry: AAAA-MM-JJ}` → lot PR-#### ; coût renvoyé seulement à qui voit les coûts |
 | — | `GET /stock` | | ajoute `rules`, `preparations` (prévu, produit, consommé, perte, formule par unité), `prodlog` |
+| GET | `/api/v1/cormier/pos/stock/foodcost?period=day|week|month` | `inventory.manage` ou `reports.financial.view` | `{period, from, to, departments[{name, beverage, sales, theoretical, real, theoreticalPct, realPct, courtesy, waste, countGap}], variances[{name, place, unit, theoretical, real, value}], total}` (D-024) |
 | POST | `/api/v1/cormier/pos/comp` | `orders.create` (+ approbation `orders.cancel`) | `{target: {lineId, qty}, reason, approval?}` : courtoisie sur une ligne |
 | POST | `/api/v1/cormier/pos/refunds` | `bills.print` (+ approbation `refunds.process`) | `{clientRequestId, invoiceNo, amount, method: Cash HTG|Carte bancaire|MonCash|Avoir client, reason, approval?}` → avoir `AV-####` |
 | POST / GET | `/api/v1/cormier/pos/approvals` | `orders.create` / session | Demande d'autorisation à distance ; liste (responsable : toutes, sinon les siennes) |
