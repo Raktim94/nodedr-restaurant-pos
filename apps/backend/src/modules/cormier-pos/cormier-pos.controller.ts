@@ -10,6 +10,14 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import {
   approvalDecisionSchema,
+  transformRejectSchema,
+  transformRunSchema,
+  transformSettingsSchema,
+  transformValidateSchema,
+  type TransformRejectDto,
+  type TransformRunDto,
+  type TransformSettingsDto,
+  type TransformValidateDto,
   productionSchema,
   stockRuleSchema,
   type ProductionDto,
@@ -79,6 +87,7 @@ import {
   CormierFoodCostService,
   type Period,
 } from './cormier-foodcost.service';
+import { CormierTransformService } from './cormier-transform.service';
 import { CormierVoidService } from './cormier-void.service';
 import { CormierPosService } from './cormier-pos.service';
 
@@ -96,6 +105,7 @@ export class CormierPosController {
     private readonly store: CormierStoreService,
     private readonly production: CormierProductionService,
     private readonly foodCostSvc: CormierFoodCostService,
+    private readonly transform: CormierTransformService,
     private readonly branchAccess: BranchAccessService,
   ) {}
 
@@ -112,7 +122,59 @@ export class CormierPosController {
       ...stock,
       ...(await this.store.view(u, branchId, stock.cost)),
       ...(await this.production.view(branchId, stock.cost)),
+      ...(await this.transform.view(branchId)),
     };
+  }
+
+  // --- étape 4e : transformations (D-025) ---
+  @Auth()
+  @Post('stock/transformations/:id/runs')
+  async transformRun(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(transformRunSchema)) dto: TransformRunDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.transform.submit(u, branchId, id, dto);
+  }
+
+  @Auth()
+  @Post('stock/transformation-runs/:id/validate')
+  async transformValidate(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(transformValidateSchema))
+    dto: TransformValidateDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.transform.validate(u, branchId, id, dto);
+  }
+
+  @Auth()
+  @Post('stock/transformation-runs/:id/reject')
+  async transformReject(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(transformRejectSchema)) dto: TransformRejectDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.transform.reject(u, branchId, id, dto);
+  }
+
+  @Auth()
+  @Post('stock/transformations/:id/settings')
+  async transformSettings(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(transformSettingsSchema))
+    dto: TransformSettingsDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.transform.settings(u, branchId, id, dto);
   }
 
   // --- étape 4d : food cost réel par département (D-024) ---

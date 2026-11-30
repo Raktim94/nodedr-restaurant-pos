@@ -323,6 +323,25 @@ export const productionSchema = z.object({
 });
 export type ProductionDto = z.infer<typeof productionSchema>;
 
+// --- Étape 4e : transformations (D-025) ---
+export const transformRunSchema = z.object({
+  clientRequestId: z.string().trim().min(8).max(100),
+  quantity: z.number().positive().max(100_000),
+  amounts: z.array(z.number().min(0).max(100_000)).min(1).max(10),
+  reason: z.string().trim().max(200).optional(),
+});
+export type TransformRunDto = z.infer<typeof transformRunSchema>;
+export const transformValidateSchema = z.object({ approval: approvalProofSchema.optional() });
+export type TransformValidateDto = z.infer<typeof transformValidateSchema>;
+export const transformRejectSchema = z.object({ reason: z.string().trim().min(2).max(200) });
+export type TransformRejectDto = z.infer<typeof transformRejectSchema>;
+export const transformSettingsSchema = z.object({
+  tolerance: z.number().min(0).max(50),
+  maxHours: z.number().int().min(1).max(720),
+  place: z.string().trim().min(1).max(60),
+});
+export type TransformSettingsDto = z.infer<typeof transformSettingsSchema>;
+
 export const approvalRequestSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("void"),
@@ -343,6 +362,11 @@ export const approvalRequestSchema = z.discriminatedUnion("action", [
     action: z.literal("refund"),
     label: z.string().trim().min(2).max(120),
     payload: posRefundSchema.omit({ approval: true, clientRequestId: true }),
+  }),
+  z.object({
+    action: z.literal("transform"),
+    label: z.string().trim().min(2).max(120),
+    payload: z.object({ runId: z.string().min(1).max(60) }),
   }),
   z.object({
     action: z.literal("count"),

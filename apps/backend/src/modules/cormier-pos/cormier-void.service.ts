@@ -31,6 +31,7 @@ const PERM_FOR: Record<string, string> = {
   comp: 'orders.cancel',
   refund: 'refunds.process',
   count: 'stock.approve',
+  transform: 'stock.approve',
 };
 const APPROVER_PERMS = ['orders.cancel', 'refunds.process', 'stock.approve'];
 const APPROVAL_TTL_MS = 15 * 60 * 1000;
@@ -50,7 +51,8 @@ type Target =
   | Omit<PosTransferDto, 'approval'>
   | PosCompDto['target']
   | RefundTarget
-  | CountTarget;
+  | CountTarget
+  | { runId: string };
 export type CountTarget = {
   place: string;
   lines: { ingredientId: string; counted: number }[];

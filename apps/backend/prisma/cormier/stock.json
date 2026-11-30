@@ -699,5 +699,176 @@
     ]
    ]
   }
+ ],
+ "transformations": [
+  {
+   "id": "t1",
+   "n": "Poisson entier → filets",
+   "src": "i7",
+   "outs": [
+    [
+     "i20",
+     0.55,
+     0.85
+    ],
+    [
+     "i21",
+     0.25,
+     0.15
+    ]
+   ],
+   "last": 0.79,
+   "loc": "Cour de réception",
+   "maxH": 12,
+   "tol": 3
+  },
+  {
+   "id": "t4",
+   "n": "Lambi brut → lambi nettoyé",
+   "src": "i26",
+   "outs": [
+    [
+     "i6",
+     0.5,
+     1
+    ]
+   ],
+   "last": 0.47,
+   "loc": "Cour de réception",
+   "maxH": 12,
+   "tol": 3
+  },
+  {
+   "id": "t7",
+   "n": "Écrevisses → décortiquées",
+   "src": "i32",
+   "outs": [
+    [
+     "i33",
+     0.45,
+     0.9
+    ],
+    [
+     "i34",
+     0.3,
+     0.1
+    ]
+   ],
+   "last": 0.73,
+   "loc": "Cour de réception",
+   "maxH": 12,
+   "tol": 3
+  },
+  {
+   "id": "t5",
+   "n": "Cabri entier → morceaux",
+   "src": "i27",
+   "outs": [
+    [
+     "i28",
+     0.68,
+     1
+    ]
+   ],
+   "last": 0.66,
+   "loc": "Cour de réception",
+   "maxH": 24,
+   "tol": 3
+  },
+  {
+   "id": "t2",
+   "n": "Poulet entier → découpe",
+   "src": "i22",
+   "outs": [
+    [
+     "i1",
+     0.45,
+     0.65
+    ],
+    [
+     "i23",
+     0.18,
+     0.2
+    ],
+    [
+     "i24",
+     0.3,
+     0.15
+    ]
+   ],
+   "last": 0.94,
+   "loc": "Cuisine principale",
+   "maxH": 24,
+   "tol": 3
+  },
+  {
+   "id": "t6",
+   "n": "Filet de bœuf brut → filet paré",
+   "src": "i29",
+   "outs": [
+    [
+     "i30",
+     0.75,
+     0.92
+    ],
+    [
+     "i31",
+     0.1,
+     0.08
+    ]
+   ],
+   "last": 0.83,
+   "loc": "Cuisine principale",
+   "maxH": 48,
+   "tol": 3
+  },
+  {
+   "id": "t3",
+   "n": "Porc épaule → griot",
+   "src": "i5",
+   "outs": [
+    [
+     "i25",
+     0.82,
+     1
+    ]
+   ],
+   "last": 0.79,
+   "loc": "Cuisine principale",
+   "maxH": 48,
+   "tol": 3
+  },
+  {
+   "id": "t8",
+   "n": "Fruit de la passion → jus",
+   "src": "i14",
+   "outs": [
+    [
+     "i35",
+     0.35,
+     1
+    ]
+   ],
+   "last": 0.33,
+   "loc": "Bar",
+   "maxH": 48,
+   "tol": 3
+  },
+  {
+   "id": "t9",
+   "n": "Citron vert → jus de citron",
+   "src": "i13",
+   "outs": [
+    [
+     "i36",
+     0.03,
+     1
+    ]
+   ],
+   "last": 0.028,
+   "loc": "Bar",
+   "maxH": 72,
+   "tol": 3
+  }
  ]
 }

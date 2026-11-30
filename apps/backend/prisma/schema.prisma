@@ -4379,3 +4379,50 @@ model CormierProductionLot {
   @@index([branchId, createdAt])
   @@map("cormier_production_lots")
 }
+
+// Cormier RMS étape 4e (D-025) — transformation recipe: a raw item becomes
+// usable items with standard yields and cost keys (fish → fillets + trimmings).
+model CormierTransformation {
+  id            String   @id @default(cuid())
+  branchId      String
+  code          String
+  name          String
+  sourceId      String // ingredient
+  locationId    String?
+  outputs       Json // [[ingredientId, standardYield, costWeight]]
+  tolerance     Decimal  @default(3) @db.Decimal(6, 2)
+  toleranceSet  Boolean  @default(false)
+  maxHours      Int      @default(24)
+  lastYield     Decimal? @db.Decimal(10, 4)
+  isActive      Boolean  @default(true)
+  updatedAt     DateTime @updatedAt
+
+  @@unique([branchId, code])
+  @@map("cormier_transformations")
+}
+
+// TR-####: entered by one person, validated by another; stock moves at validation.
+model CormierTransformationRun {
+  id               String    @id @default(cuid())
+  branchId         String
+  number           Int
+  transformationId String
+  quantity         Decimal   @db.Decimal(12, 3)
+  amounts          Json // obtained quantity per output, same order as the recipe
+  reason           String?
+  recipe           Json // snapshot of the recipe when entered
+  status           String // Pending | Validated | Rejected
+  plan             Json? // outputs, values, yields, loss once validated
+  rejectReason     String?
+  clientRequestId  String
+  createdById      String
+  validatedById    String?
+  approvalMode     String?
+  createdAt        DateTime  @default(now())
+  validatedAt      DateTime?
+
+  @@unique([branchId, number])
+  @@unique([branchId, clientRequestId])
+  @@index([branchId, status])
+  @@map("cormier_transformation_runs")
+}

@@ -35,6 +35,8 @@ Mis à jour : 29/11/2026 · Référence upstream : `77ed261` (NodeDR v1.47.0-3)
 | Parcours production (Chrome) | 30/11/2026 | Cloud Claude | Chef : lot PR-0001 de 3 L de sauce créole, intrants listés, coûts masqués ; fenêtre « Produire » |
 | Backend e2e food cost (TEST 20 : vente, courtoisie, annulé après préparation, perte, comptage) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **1/1** (cormier 53/53) |
 | Écran Food cost (Chrome) | 30/11/2026 | Cloud Claude | Direction : semaine vide (lundi), mois avec Grill, Bar et Cuisine principale ; écarts valorisés |
+| Backend transformations (unitaires rendement/coût 4/4, e2e saisie-validation-rejet-réglages 3/3) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **réussis** (cormier 56/56) |
+| Parcours transformation (Chrome) | 30/11/2026 | Cloud Claude | Chef : TR-0034 poisson 4 kg ; direction : validation, rendement 78,8 %, stocks brut et filets à jour |
 | Matériel (T27) | — | — | Non exécutés |
 
 ## Fonctionnalités

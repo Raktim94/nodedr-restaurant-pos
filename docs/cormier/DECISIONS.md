@@ -201,6 +201,16 @@
 - Périodes : aujourd'hui, semaine (du lundi), mois, à l'heure d'Haïti. Réservé à `inventory.manage` ou `reports.financial.view`. Calcul serveur uniquement.
 - Statut : VALIDÉE.
 
+## D-025 — Transformations et rendements
+- Date : 30/11/2026 · Règles de la maquette V15.7 ; mise en œuvre proposée par Claude.
+- **Fiche de transformation** (ex. poisson entier → filets 55 % + fumet 25 %) : produit brut, emplacement, sorties avec rendement standard et clé de coût, tolérance (± 3 points par défaut), délai maximum. Les 9 fiches de la maquette sont des valeurs de démonstration **à faire valider par Cormier** (rendements, clés, tolérances).
+- **Saisie** (TR-####) : chef / cuisine (`production.record`), store (`inventory.manage`), barman pour le Bar seulement. Le brut doit être **à l'emplacement de la transformation** (sinon demande interne au store d'abord) ; ce qui est déjà saisi ou préparé pour une demande n'est plus disponible. Hors tolérance : motif obligatoire. Le stock ne bouge pas à la saisie.
+- **Validation par une autre personne** (`stock.approve` ou `production.post`) ; hors tolérance, un détenteur de `stock.approve` (PIN ou à distance) si le valideur ne l'a pas. Rejet avec motif. À la validation : le brut sort de l'emplacement à sa valeur de stock, les sorties y entrent avec ce coût **réparti selon les clés** (arrondi sur la dernière sortie, total exact), au coût moyen pondéré ; la perte physique est enregistrée pour information à 0 HTG (son coût est déjà dans les sorties : aucune double déduction).
+- Rendement : mesuré sur les sorties dans l'unité du brut ; écart en points (ou en % relatif si les unités diffèrent, ex. citron → jus). Rendement réel sous la tolérance → avis « Rendement faible » au chef et à la direction.
+- Réglages (tolérance, délai, lieu) : `stock.approve` ou `production.post`, historisés dans l'audit.
+- Délai d'attente affiché = heures depuis la dernière entrée du brut (réception, transfert, stock initial) en attendant les réceptions de l'étape 4f.
+- Statut : PROPOSÉE.
+
 ## Décisions en attente
 - Intégrations : version ASI PMS + documentation API ; QuickBooks Online ou Desktop.
 - PIN sur place en complément du centre d'approbations (D-009).

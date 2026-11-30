@@ -271,6 +271,16 @@ async function main() {
     }[];
     recipes: Record<string, [string, number][]>;
     preparations: { id: string; plan: number; ing: [string, number][] }[];
+    transformations: {
+      id: string;
+      n: string;
+      src: string;
+      outs: [string, number, number][];
+      last: number;
+      loc: string;
+      maxH: number;
+      tol: number;
+    }[];
   };
   const admin = await prisma.user.findFirstOrThrow({
     where: { restaurantId: R, email: 'admin@cormier.local' },
@@ -290,7 +300,10 @@ async function main() {
     u: 'PIECE',
     botte: 'PIECE',
   };
+  // A raw item starts where it is transformed (whole fish at the receiving yard…).
+  const trPlace = new Map(stockData.transformations.map((t) => [t.src, t.loc]));
   for (const it of stockData.items) {
+    if (trPlace.has(it.id)) it.loc = trPlace.get(it.id)!;
     const id = `${B}-ing-${it.id}`;
     if (await prisma.ingredient.findUnique({ where: { id } })) continue;
     await prisma.$transaction(async (tx) => {
@@ -356,6 +369,23 @@ async function main() {
         },
       });
   }
+  // Étape 4e: transformation recipes (standard yields and cost keys to be validated by Cormier).
+  for (const t of stockData.transformations)
+    await prisma.cormierTransformation.upsert({
+      where: { branchId_code: { branchId: B, code: t.id } },
+      update: {},
+      create: {
+        branchId: B,
+        code: t.id,
+        name: t.n,
+        sourceId: `${B}-ing-${t.src}`,
+        locationId: placeId.get(t.loc) ?? null,
+        outputs: t.outs.map(([o, y, w]) => [`${B}-ing-${o}`, y, w]),
+        tolerance: t.tol,
+        maxHours: t.maxH,
+        lastYield: t.last,
+      },
+    });
   for (const [pid, lines] of Object.entries(stockData.recipes)) {
     const menuItemId = `${B}-${pid}`;
     if (!(await prisma.menuItem.findUnique({ where: { id: menuItemId } })))
