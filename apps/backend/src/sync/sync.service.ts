@@ -565,8 +565,8 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
       >(
         `SELECT o.id AS "orderId", COALESCE(r.s, 0)::text AS refunded, COALESCE(p.s, 0)::text AS paid
            FROM orders o
-           LEFT JOIN (SELECT "orderId", sum(amount) s FROM refunds GROUP BY 1) r ON r."orderId" = o.id
-           LEFT JOIN (SELECT "orderId", sum(amount) s FROM payments GROUP BY 1) p ON p."orderId" = o.id
+           LEFT JOIN (SELECT "orderId", sum(amount) s FROM refunds WHERE "orderId" = ANY($1::text[]) GROUP BY 1) r ON r."orderId" = o.id
+           LEFT JOIN (SELECT "orderId", sum(amount) s FROM payments WHERE "orderId" = ANY($1::text[]) GROUP BY 1) p ON p."orderId" = o.id
           WHERE o.id = ANY($1::text[]) AND COALESCE(r.s, 0) > COALESCE(p.s, 0)`,
         orderIds,
       );
