@@ -3,6 +3,9 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le changelog NodeDR reste dans `docs/CHANGELOG-*.md`.
 
 ## [Non publié]
+### Corrigé
+- 30/11/2026 — **Production du jour** : le pourcentage n'est calculé que sur les préparations au plan positif. Liste vide ou plan à zéro : titre « Production du jour », barre à 0 % et message « Aucune préparation enregistrée » (plus de « NaN % » ni « Infinity % »). Tests : `test-stock`, `test-live10`.
+
 ### Ajouté
 - 30/11/2026 — **Étape 4f-2 : achats et dette fournisseurs** : demande d'achat DA-#### par articles et quantités, approbation ou rejet motivé (`purchase.approve`, pas le demandeur), cotations CT-#### facultatives et comparées, bon BC-#### depuis une cotation ou « Sans cotation », facture fournisseur rapprochée avec la réception (écart signalé), échéance selon les conditions, paiement partiel ou total par le comptable hors caisse ; écrans Achats et Fournisseurs (réceptions à facturer, factures à payer, dette) sur données réelles ; numéros de bon de la démonstration en BC- (D-027). Migration `20261130190000_cormier_purchasing`. Tests : e2e `cormier-procurement` 4/4 (cormier 63/63), pont `test-live14`.
 - 30/11/2026 — **Étape 4f-1 : fournisseurs et réceptions** : réception BR-#### au Store central avec ou sans bon de commande (livré, refusé, accepté, lot, date limite, coût moyen), écart de prix > 5 % signalé, facture jamais reçue deux fois ; écrans Réceptions, Achats (bons ouverts) et Fournisseurs sur données réelles ; réception NodeDR rendue réutilisable avec emplacement (D-026). Migration `20261130170000_cormier_receptions`. Tests : e2e `cormier-reception` 3/3, pont `test-live13`.
