@@ -11,6 +11,12 @@ import type {
   SessionUser,
 } from '@nodedr-restaurant/types';
 import { AuditService } from '../../audit/audit.service';
+import {
+  idDocNeedsSeal,
+  maskIdDoc,
+  readIdDoc,
+  writeIdDoc,
+} from './id-doc';
 import { PrismaService } from '../../prisma/prisma.service';
 import { OrdersService } from '../orders/orders.service';
 import { CormierBillingService } from './cormier-billing.service';
@@ -174,6 +180,7 @@ export class CormierPosService {
 
     const zoneName = new Map(zones.map((z) => [z.id, z.name]));
     const seeFull = user.permissions.includes('customers.manage');
+    const sealLater: { id: string; plain: string }[] = [];
     const openByCustomer = new Map(orders.map((o) => [o.customerId!, o]));
 
     const comps = new Map(
@@ -269,7 +276,7 @@ export class CormierPosService {
       acc.rounds.push(this.heldRound(r, names, prices));
     }
 
-    return {
+    const result = {
       serverTime: new Date().toISOString(),
       rates: {
         usd,
@@ -282,7 +289,10 @@ export class CormierPosService {
       customers: customers.map((c) => {
         const p = c.cormierProfile!;
         const open = openByCustomer.get(c.id);
-        const doc = p.idDocType && p.idDocNumber;
+        const idNumber = readIdDoc(c.id, p.idDocNumber);
+        if (idDocNeedsSeal(p.idDocNumber) && idNumber)
+          sealLater.push({ id: c.id, plain: idNumber });
+        const doc = p.idDocType && idNumber;
         return {
           id: c.id,
           code: p.code,
@@ -294,10 +304,7 @@ export class CormierPosService {
             : '',
           room: p.room ?? '',
           idm: doc
-            ? [
-                p.idDocType!,
-                seeFull ? p.idDocNumber! : '••••' + p.idDocNumber!.slice(-4),
-              ]
+            ? [p.idDocType!, seeFull ? idNumber : maskIdDoc(idNumber)]
             : null,
           idMasked: !seeFull,
           limit: Number(p.creditLimit),
@@ -312,6 +319,16 @@ export class CormierPosService {
       paylog: register.paylog,
       ledger: credit.ledger,
     };
+    if (sealLater.length)
+      await Promise.all(
+        sealLater.map((row) =>
+          this.prisma.cormierCustomerProfile.update({
+            where: { customerId: row.id },
+            data: { idDocNumber: writeIdDoc(row.id, row.plain) },
+          }),
+        ),
+      );
+    return result;
   }
 
   // Invoices of the last 24 h, in the shape of the interface's invoice list.
@@ -546,12 +563,16 @@ export class CormierPosService {
                 type: dto.type,
                 room: dto.room || null,
                 idDocType: dto.idDocType || null,
-                idDocNumber: dto.idDocNumber || null,
                 creditLimit: dto.creditLimit ?? 0,
               },
             },
           },
         });
+        if (dto.idDocNumber)
+          await this.prisma.cormierCustomerProfile.update({
+            where: { customerId: c.id },
+            data: { idDocNumber: writeIdDoc(c.id, dto.idDocNumber) },
+          });
         // No ID number in the audit log (CLAUDE.md).
         await this.audit.record({
           userId: user.id,

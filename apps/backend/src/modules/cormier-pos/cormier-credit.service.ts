@@ -12,6 +12,7 @@ import type {
   SessionUser,
 } from '@nodedr-restaurant/types';
 import { AuditService } from '../../audit/audit.service';
+import { writeIdDoc } from './id-doc';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CormierCashService } from './cormier-cash.service';
 import { round2 } from './cormier-pos.totals';
@@ -192,7 +193,6 @@ export class CormierCreditService {
                 code,
                 type: dto.type,
                 idDocType: dto.taxId ? 'NIF' : null,
-                idDocNumber: dto.taxId || null,
                 creditLimit: dto.limit,
                 creditStatus: 'Actif',
                 creditTerms: dto.terms,
@@ -203,6 +203,11 @@ export class CormierCreditService {
             },
           },
         });
+        if (dto.taxId)
+          await this.prisma.cormierCustomerProfile.update({
+            where: { customerId: c.id },
+            data: { idDocNumber: writeIdDoc(c.id, dto.taxId) },
+          });
         await this.audit.record({
           userId: user.id,
           action: 'cormier.credit_opened',

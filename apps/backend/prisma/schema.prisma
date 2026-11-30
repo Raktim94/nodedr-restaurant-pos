@@ -3998,7 +3998,7 @@ model CormierCustomerProfile {
   type        String // passage | heberge | regulier | entreprise | credit | employe | vip | jbs
   room        String?
   idDocType   String?
-  idDocNumber String? // full number, shown masked unless customers.view_pii
+  idDocNumber String? // sealed AES-GCM (v1.), bound to this customer; legacy plaintext is resealed on read
   creditLimit Decimal  @default(0) @db.Decimal(12, 2)
   creditStatus       String?   // Actif | Suspendu (null: no credit account)
   creditTerms        Int? // days to pay

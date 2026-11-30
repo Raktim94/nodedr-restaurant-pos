@@ -9,6 +9,13 @@ import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
+import { PrismaService } from './../src/prisma/prisma.service';
+
+if (
+  (process.env.JWT_SECRET ?? '').length < 16 &&
+  !process.env.INTEGRATION_SECRET_KEY
+)
+  process.env.INTEGRATION_SECRET_KEY = 'cormier-e2e-id-doc-key';
 
 const run = process.env.CORMIER_POS_E2E ? describe : describe.skip;
 const BRANCH = 'demo-branch';
@@ -93,6 +100,12 @@ run('Cormier: POS V15.7 (e2e)', () => {
     expect(
       o.customers.find((c: { id: string }) => c.id === customerId).idm,
     ).toEqual(['Passeport', `ZZ${tag}9876`]);
+    const stored = await app.get(PrismaService).cormierCustomerProfile.findUnique({
+      where: { customerId },
+      select: { idDocNumber: true },
+    });
+    expect(stored?.idDocNumber?.startsWith('v1.')).toBe(true);
+    expect(stored?.idDocNumber).not.toContain(`ZZ${tag}9876`);
     const logs = (await owner.get('/api/v1/audit-logs?limit=20').expect(200))
       .body;
     expect(JSON.stringify(logs)).not.toContain(`ZZ${tag}9876`);

@@ -3,6 +3,9 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le changelog NodeDR reste dans `docs/CHANGELOG-*.md`.
 
 ## [Non publié]
+### Sécurité
+- 30/11/2026 — **Pièce d'identité** : le numéro est chiffré au repos (AES-GCM, lié au client). L'écran montre les 4 derniers caractères, sauf pour `customers.manage`. Un numéro encore en clair est rechiffré à la prochaine ouverture du POS. L'audit ne contient toujours pas le numéro.
+
 ### Corrigé
 - 30/11/2026 — **Production du jour** : le pourcentage n'est calculé que sur les préparations au plan positif. Liste vide ou plan à zéro : titre « Production du jour », barre à 0 % et message « Aucune préparation enregistrée » (plus de « NaN % » ni « Infinity % »). Tests : `test-stock`, `test-live10`.
 
