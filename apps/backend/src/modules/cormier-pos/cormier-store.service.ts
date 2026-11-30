@@ -428,7 +428,7 @@ export class CormierStoreService {
           branchId,
           number,
           locationId: place.id,
-          lines: lines as Prisma.InputJsonValue,
+          lines: lines,
           createdById: user.id,
           approvedById: approver.id,
           approvalMode: approver.mode,

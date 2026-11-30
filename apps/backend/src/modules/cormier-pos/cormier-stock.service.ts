@@ -333,38 +333,44 @@ export class CormierStockService {
       user.permissions.includes('inventory.manage') ||
       user.permissions.includes('reports.financial.view');
     const since = new Date(Date.now() - 36 * 3600 * 1000);
-    const [places, items, levels, menu, moves, usage] = await Promise.all([
-      this.prisma.stockLocation.findMany({
-        where: { branchId, isActive: true },
-        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      }),
-      this.prisma.ingredient.findMany({
-        where: { branchId, isActive: true },
-        orderBy: { name: 'asc' },
-      }),
-      this.prisma.stockLevel.findMany({
-        where: { location: { branchId } },
-      }),
-      this.prisma.menuItem.findMany({
-        where: { branchId, inventoryTracking: { not: 'NONE' } },
-        include: { recipeLines: true },
-      }),
-      this.prisma.stockMovement.findMany({
-        where: {
-          branchId,
-          createdAt: { gte: since },
-          type: { not: 'CONSUMPTION' },
-        },
-        include: { createdBy: { select: { name: true } }, ingredient: true },
-        orderBy: { createdAt: 'desc' },
-        take: 200,
-      }),
-      this.prisma.cormierStockUsage.findMany({
-        where: { branchId, createdAt: { gte: since } },
-        orderBy: { createdAt: 'desc' },
-        take: 500,
-      }),
-    ]);
+    const [places, items, levels, menu, moves, usage, transfers] =
+      await Promise.all([
+        this.prisma.stockLocation.findMany({
+          where: { branchId, isActive: true },
+          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        }),
+        this.prisma.ingredient.findMany({
+          where: { branchId, isActive: true },
+          orderBy: { name: 'asc' },
+        }),
+        this.prisma.stockLevel.findMany({
+          where: { location: { branchId } },
+        }),
+        this.prisma.menuItem.findMany({
+          where: { branchId, inventoryTracking: { not: 'NONE' } },
+          include: { recipeLines: true },
+        }),
+        this.prisma.stockMovement.findMany({
+          where: {
+            branchId,
+            createdAt: { gte: since },
+            type: { not: 'CONSUMPTION' },
+          },
+          include: { createdBy: { select: { name: true } }, ingredient: true },
+          orderBy: { createdAt: 'desc' },
+          take: 200,
+        }),
+        this.prisma.cormierStockUsage.findMany({
+          where: { branchId, createdAt: { gte: since } },
+          orderBy: { createdAt: 'desc' },
+          take: 500,
+        }),
+        this.prisma.locationTransfer.findMany({
+          where: { branchId, createdAt: { gte: since } },
+          orderBy: { createdAt: 'desc' },
+          take: 200,
+        }),
+      ]);
     const placeName = new Map(places.map((p) => [p.id, p.name]));
     const ingBy = new Map(items.map((i) => [i.id, i]));
     const rows: Record<string, unknown>[] = [];
@@ -427,7 +433,16 @@ export class CormierStockService {
     const users = new Map(
       (
         await this.prisma.user.findMany({
-          where: { id: { in: [...new Set(usage.map((u) => u.createdById))] } },
+          where: {
+            id: {
+              in: [
+                ...new Set([
+                  ...usage.map((u) => u.createdById),
+                  ...transfers.map((t) => t.createdById),
+                ]),
+              ],
+            },
+          },
           select: { id: true, name: true },
         })
       ).map((u) => [u.id, u.name]),
@@ -459,6 +474,17 @@ export class CormierStockService {
         it: `${m.ingredient.name} ${Number(m.quantity) > 0 ? '+' : ''}${Number(m.quantity)} ${UNIT_LABEL[m.ingredient.unit] ?? ''}${m.locationId && placeName.get(m.locationId) ? ' · ' + placeName.get(m.locationId) : ''}`,
         u: m.createdBy?.name ?? '',
       })),
+      ...transfers.map((t) => {
+        const ing = ingBy.get(t.ingredientId);
+        return {
+          at: t.createdAt,
+          t: hm(t.createdAt),
+          type: 'Transfert',
+          ref: t.note ?? '',
+          it: `${ing?.name ?? ''} ${Number(t.quantity)} ${ing ? (UNIT_LABEL[ing.unit] ?? '') : ''} · ${(t.fromLocationId && placeName.get(t.fromLocationId)) || UNPLACED} → ${placeName.get(t.toLocationId) ?? ''}`,
+          u: users.get(t.createdById) ?? '',
+        };
+      }),
       ...[...perRound.entries()].map(([rid, us]) => {
         const r = roundBy.get(rid);
         const products = [...new Set(us.map((u) => names.get(u.menuItemId)))];

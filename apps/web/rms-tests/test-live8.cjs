@@ -65,7 +65,7 @@ const toasts=()=>nodes.get('#toasts')?.innerHTML||'';
  d.setSel('k1');d.A.k1.cart=[['m1',1,'']];await d.ACT.send();await tick();
  assert.ok(toasts().includes('Stock à vérifier')&&toasts().includes('Poulet frais'));
  // Écritures de stock pas encore reliées.
- const n=calls.length;d.ACT.waste();d.ACT.req('0');await tick();
+ const n=calls.length;d.ACT.newrecv();d.ACT.newpr?.();await tick();
  assert.equal(calls.length,n,'aucune écriture de stock envoyée');assert.ok(toasts().includes('pas encore'));
  console.log('PASS étape 4a : stock, mouvements, déductions et fiches du serveur ; alerte à l’envoi ; écritures de stock non reliées');
 })().catch(e=>{console.error(e);process.exit(1)});

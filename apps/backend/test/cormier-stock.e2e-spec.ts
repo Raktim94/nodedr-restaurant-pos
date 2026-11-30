@@ -284,4 +284,267 @@ run('Cormier: stock à l’envoi (e2e)', () => {
     expect(w.items.find((i: { id: string }) => i.id === ingId).cost).toBe(0);
     expect(w.deductions.every((x: { v: number }) => x.v === 0)).toBe(true);
   });
+
+  describe('mouvements du store (étape 4b, D-022)', () => {
+    let chef: ReturnType<typeof request.agent>;
+    let store: ReturnType<typeof request.agent>;
+    let ownerId: string;
+    let rice: string;
+    let storePlace: string;
+    const agent = async (role: string) => {
+      const roles = (await owner.get('/api/v1/users/roles').expect(200)).body;
+      const email = `${role.toLowerCase()}-st-${tag}@demo.local`;
+      await owner
+        .post('/api/v1/users')
+        .send({
+          name: `${role} ${tag}`,
+          email,
+          password: 'Password123!',
+          roleId: roles.find((r: { name: string }) => r.name === role).id,
+          branchIds: [BRANCH],
+        })
+        .expect(201);
+      const a = request.agent(app.getHttpServer());
+      await a
+        .post('/api/v1/auth/login')
+        .send({ email, password: 'Password123!' })
+        .expect(201);
+      return a;
+    };
+    const at = async (ingredientId: string, name: string) => {
+      const l = await prisma.stockLevel.findFirst({
+        where: { ingredientId, location: { branchId: BRANCH, name } },
+      });
+      return Number(l?.quantity ?? 0);
+    };
+    const totalOf = async (id: string) =>
+      Number(
+        (await prisma.ingredient.findUniqueOrThrow({ where: { id } }))
+          .currentStock,
+      );
+    const view = async (a = owner) =>
+      (await a.get(`/api/v1/cormier/pos/stock${q}`).expect(200)).body;
+
+    beforeAll(async () => {
+      chef = await agent('CHEF');
+      store = await agent('INVENTORY_MANAGER');
+      ownerId = (await owner.get('/api/v1/auth/me').expect(200)).body.user.id;
+      storePlace = (
+        await prisma.stockLocation.create({
+          data: { branchId: BRANCH, name: `Store ${tag}` },
+        })
+      ).id;
+      rice = (
+        await prisma.ingredient.create({
+          data: {
+            branchId: BRANCH,
+            name: `Riz ${tag}`,
+            unit: 'KG',
+            currentStock: 20,
+            costPerUnit: 100,
+          },
+        })
+      ).id;
+      await prisma.stockLevel.create({
+        data: { ingredientId: rice, locationId: storePlace, quantity: 20 },
+      });
+    });
+
+    it('internal request: approve → prepare → dispatch → receive in two parts (TEST 17)', async () => {
+      const body = {
+        clientRequestId: rid(),
+        ingredientId: rice,
+        fromPlace: `Store ${tag}`,
+        toPlace: `Grill ${tag}`,
+        quantity: 5,
+      };
+      const r = (
+        await chef
+          .post(`/api/v1/cormier/pos/stock/requests${q}`)
+          .send(body)
+          .expect(201)
+      ).body;
+      expect(
+        (
+          await chef
+            .post(`/api/v1/cormier/pos/stock/requests${q}`)
+            .send(body)
+            .expect(201)
+        ).body.duplicate,
+      ).toBe(true);
+      const step = (a: typeof owner, action: string, extra = {}) =>
+        a
+          .post(`/api/v1/cormier/pos/stock/requests/${r.id}${q}`)
+          .send({ action, ...extra });
+      await step(chef, 'approve').expect(403);
+      await step(store, 'prepare').expect(409);
+      await step(owner, 'approve').expect(201);
+      await step(waiter, 'prepare').expect(403);
+      await step(store, 'prepare').expect(201);
+      await step(store, 'dispatch').expect(201);
+      expect(await at(rice, `Store ${tag}`)).toBe(15);
+      expect(await at(rice, 'En transit')).toBe(5);
+      await step(chef, 'receive', { quantity: 6 }).expect(400);
+      expect(
+        (await step(chef, 'receive', { quantity: 3 }).expect(201)).body.status,
+      ).toBe('Dispatched');
+      expect(
+        (await step(chef, 'receive', { quantity: 2 }).expect(201)).body.status,
+      ).toBe('Received');
+      expect(await at(rice, `Grill ${tag}`)).toBe(5);
+      expect(await at(rice, 'En transit')).toBe(0);
+      expect(await totalOf(rice)).toBe(20);
+      const v = await view();
+      expect(
+        v.requests.find((x: { id: string }) => x.id === r.id),
+      ).toMatchObject({
+        st: 'Received',
+        from: `Grill ${tag}`,
+        received: 5,
+      });
+    });
+
+    it('declared loss leaves the place and the total; never more than the place holds', async () => {
+      const w = (qty: number, a = chef) =>
+        a.post(`/api/v1/cormier/pos/stock/waste${q}`).send({
+          clientRequestId: rid(),
+          ingredientId: rice,
+          place: `Grill ${tag}`,
+          quantity: qty,
+          reason: 'Casse',
+        });
+      await w(1, waiter).expect(403);
+      await w(50).expect(409);
+      await w(1).expect(201);
+      expect(await at(rice, `Grill ${tag}`)).toBe(4);
+      expect(await totalOf(rice)).toBe(19);
+      const loss = (await view()).waste.find(
+        (x: { it: string }) => x.it === `Riz ${tag}`,
+      );
+      expect(loss).toMatchObject({ why: 'Casse', v: 100 });
+    });
+
+    it('count of a place: manager approval, adjustment recorded (TEST 18)', async () => {
+      const body = {
+        clientRequestId: rid(),
+        place: `Grill ${tag}`,
+        lines: [{ ingredientId: rice, counted: 3.5 }],
+      };
+      const no = await store
+        .post(`/api/v1/cormier/pos/stock/counts${q}`)
+        .send(body)
+        .expect(403);
+      expect(JSON.stringify(no.body)).toContain('APPROVAL_REQUIRED');
+      const ok = (
+        await store
+          .post(`/api/v1/cormier/pos/stock/counts${q}`)
+          .send({ ...body, approval: { approverId: ownerId, pin: '1234' } })
+          .expect(201)
+      ).body;
+      expect(ok.no).toMatch(/^INV-0\d+$/);
+      expect(await at(rice, `Grill ${tag}`)).toBe(3.5);
+      expect(await totalOf(rice)).toBe(18.5);
+      const adj = await prisma.stockMovement.findFirst({
+        where: { ingredientId: rice, type: 'ADJUSTMENT' },
+      });
+      expect(Number(adj!.quantity)).toBe(-0.5);
+    });
+
+    it('dish sent back for quality after preparation: review, then loss without new deduction', async () => {
+      await send([{ pid: dish, q: 1 }]);
+      const before = await total();
+      const b = await boot();
+      const round = b.accounts[cid].rounds.at(-1);
+      const t = b.tickets.find((x: { no: number }) => x.no === round.no);
+      for (const status of ['Accepted', 'Preparing'])
+        await owner
+          .post(`/api/v1/cormier/pos/tickets/${t.id}/status${q}`)
+          .send({ status })
+          .expect(201);
+      await owner
+        .post(`/api/v1/cormier/pos/void${q}`)
+        .send({
+          target: { lineId: round.items[0].lineId, qty: 1 },
+          reason: 'Problème qualité',
+        })
+        .expect(201);
+      let v = await view();
+      const item = v.voidReview.find(
+        (x: { no: number; status: string }) =>
+          x.no === round.no && x.status === 'À vérifier',
+      );
+      expect(item).toBeTruthy();
+      expect(v.notices.some((n: { no: number }) => n.no === round.no)).toBe(
+        true,
+      );
+      await waiter
+        .post(`/api/v1/cormier/pos/voids/${item.id}/review${q}`)
+        .send({ decision: 'waste', reason: 'Poisson gâté' })
+        .expect(403);
+      await owner
+        .post(`/api/v1/cormier/pos/voids/${item.id}/review${q}`)
+        .send({ decision: 'waste', reason: 'Poisson gâté' })
+        .expect(201);
+      await owner
+        .post(`/api/v1/cormier/pos/voids/${item.id}/review${q}`)
+        .send({ decision: 'waste', reason: 'Poisson gâté' })
+        .expect(409);
+      expect(await total()).toBe(before);
+      const rows = await prisma.cormierWaste.findMany({
+        where: { voidId: item.id },
+      });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        alreadyDeducted: true,
+        ingredientId: ingId,
+      });
+      expect(Number(rows[0].quantity)).toBe(0.5);
+      v = await view();
+      expect(
+        v.waste.some((x: { why: string }) =>
+          x.why.startsWith(`Void CMD-${round.no}`),
+        ),
+      ).toBe(true);
+    });
+
+    it('"Produit jeté" after preparation is a loss at once; "servi" is none', async () => {
+      await send([{ pid: dish, q: 2 }]);
+      const b = await boot();
+      const round = b.accounts[cid].rounds.at(-1);
+      const t = b.tickets.find((x: { no: number }) => x.no === round.no);
+      for (const status of ['Accepted', 'Preparing'])
+        await owner
+          .post(`/api/v1/cormier/pos/tickets/${t.id}/status${q}`)
+          .send({ status })
+          .expect(201);
+      await owner
+        .post(`/api/v1/cormier/pos/void${q}`)
+        .send({
+          target: { lineId: round.items[0].lineId, qty: 1 },
+          reason: 'Produit jeté / détruit (perte confirmée)',
+        })
+        .expect(201);
+      const bb = await boot();
+      const left = bb.accounts[cid].rounds
+        .at(-1)
+        .items.find((l: { void?: unknown }) => !l.void);
+      await owner
+        .post(`/api/v1/cormier/pos/void${q}`)
+        .send({
+          target: { lineId: left.lineId, qty: 1 },
+          reason: 'Correction facturation (produit servi)',
+        })
+        .expect(201);
+      const vs = await prisma.cormierVoid.findMany({
+        where: { orderId: bb.accounts[cid].orderId },
+        orderBy: { createdAt: 'desc' },
+        take: 2,
+      });
+      expect(vs.map((x) => x.disposition).sort()).toEqual(['none', 'waste']);
+      const lost = vs.find((x) => x.disposition === 'waste')!;
+      expect(
+        await prisma.cormierWaste.count({ where: { voidId: lost.id } }),
+      ).toBe(1);
+    });
+  });
 });

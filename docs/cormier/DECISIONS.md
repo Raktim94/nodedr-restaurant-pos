@@ -144,7 +144,7 @@
 ## D-019 — Annulations approuvées et transferts entre clients
 - Date : 30/11/2026 · Proposée par Claude (comportement de la maquette V15.7), à valider par Ricardo ; transfert demandé par Ricardo (« changer ou transférer la commande à un autre client en cas d'erreur »).
 - **Approbation** : un détenteur de `orders.cancel` valide, soit avec son PIN sur le même appareil, soit depuis son appareil (demande valable 15 minutes, utilisable une seule fois, pour exactement la même action ; on ne s'approuve pas soi-même). Un responsable connecté agit sans demande.
-- **Annulation (void)** : panier et commande en Hold = libre ; article envoyé = approbation + motif de la liste. La ligne reste sur la fiche, barrée avec son motif ; le ticket de cuisine passe « Annulé » quand toutes ses lignes le sont. Perte enregistrée si la cuisine avait commencé (en préparation, prêt, servi) ou si le motif confirme un produit jeté, sauf motif « conservé / réaffecté » (valorisation au module stock, étape 5).
+- **Annulation (void)** : panier et commande en Hold = libre ; article envoyé = approbation + motif de la liste. La ligne reste sur la fiche, barrée avec son motif ; le ticket de cuisine passe « Annulé » quand toutes ses lignes le sont. Perte enregistrée si la cuisine avait commencé (en préparation, prêt, servi) ou si le motif confirme un produit jeté, sauf motif « conservé / réaffecté » (valorisation au module stock, étape 5). *Remplacé par D-022 (perte, sans perte ou « À vérifier » selon le motif).*
 - **Facture clôturée** : jamais modifiée ; remboursement / avoir (étape suivante).
 - **Transfert** : toute la fiche vers un autre client (sa fiche, ou elle devient la sienne) ou des lignes vers un client qui a déjà une fiche. Sans paiement sur l'une des deux fiches : libre ; avec un paiement : approbation. Les paiements et tickets suivent une fiche entière ; une remise ou exonération de la fiche source n'est pas reprise.
 - Statut : PROPOSÉE.
@@ -165,6 +165,21 @@
 - Une ligne déduite une seule fois (`cormier_stock_usage`, unique par ligne et ingrédient) : renvoi, double « Lancer » ou clôture ne déduisent jamais deux fois.
 - Coûts (coût moyen, valeur des déductions) visibles seulement avec `inventory.manage` ou `reports.financial.view`.
 - Statut : VALIDÉE (règles de Ricardo) ; détails de mise en œuvre PROPOSÉS.
+
+## D-022 — Mouvements du store et sort des articles annulés
+- Date : 30/11/2026 · Cas du « poisson gâté » soulevé par Ricardo ; règles reprises de la maquette V15.7, mise en œuvre proposée par Claude.
+- **Article annulé après le début de la préparation** (en préparation, prêt, servi), selon le motif :
+  - « Produit jeté / détruit » → perte immédiate ;
+  - « Correction facturation (produit servi) », « Courtoisie direction », « Produit conservé / réaffecté » → pas de perte ;
+  - tout autre motif (ex. « Problème qualité », « Client a changé d'avis ») → **À vérifier** : un détenteur de `stock.approve` choisit « Perte confirmée » ou « Sans perte », avec une justification.
+  - Une perte **reclasse** ce que la vente avait déjà déduit (aucune nouvelle sortie de stock) : elle apparaît dans « Pertes du jour » avec sa valeur.
+  - Motif qualité : avis « Contrôler le lot » au store, à la direction, au responsable de salle et au chef.
+  - Avant préparation : les ingrédients reviennent (D-021). Ceci remplace la règle « perte si la cuisine avait commencé » de D-019.
+- **Demande interne DI-####** : demande (`stock.request`) → approbation par une autre personne (`stock.approve`) → préparation puis expédition par le store (`inventory.manage`, stock suffisant à la source) : le stock passe dans « En transit » → réception par le demandeur ou un responsable, partielle possible. Refus avec motif obligatoire. Le total de l'article ne change pas, seuls les emplacements bougent.
+- **Perte déclarée** (casse, expiration, qualité…) : `stock.request`, `stock.approve` ou `inventory.manage` ; jamais plus que la quantité de l'emplacement ; le total baisse.
+- **Comptage d'un emplacement** : saisi par le store ou un responsable, validé par un détenteur de `stock.approve` (lui-même, PIN sur place ou demande à distance) ; chaque écart devient un ajustement INV-#### (emplacement et total).
+- Nouvelles permissions : `stock.request` (chef, cuisine, barman, store, responsable de salle) et `stock.approve` (responsable de salle ; direction et administrateur ont tout).
+- Statut : PROPOSÉE.
 
 ## Décisions en attente
 - Intégrations : version ASI PMS + documentation API ; QuickBooks Online ou Desktop.

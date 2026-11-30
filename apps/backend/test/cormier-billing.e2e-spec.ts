@@ -773,7 +773,7 @@ run('Cormier: encaissement (e2e)', () => {
       }).expect(404);
     });
 
-    it('an item the kitchen had started is recorded as a loss; the ticket shows Annulé', async () => {
+    it('an item the kitchen had started waits for a loss review (D-022); the ticket shows Annulé', async () => {
       const b = await boot();
       const t = b.tickets.find(
         (x: { cid: string; status: string }) =>
@@ -797,7 +797,9 @@ run('Cormier: encaissement (e2e)', () => {
         orderBy: { createdAt: 'desc' },
       });
       expect(v).toMatchObject({
-        loss: true,
+        loss: false,
+        disposition: 'review',
+        reviewStatus: 'À vérifier',
         kitchenStatus: 'PREPARING',
         approvalMode: 'self',
       });

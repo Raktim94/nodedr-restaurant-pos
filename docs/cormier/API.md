@@ -56,6 +56,12 @@ Les commandes renvoient `serviceZone` (`id`, `name`, …) dans la liste des comm
 | POST | `/api/v1/cormier/pos/transfer` | `orders.create` (+ approbation si paiement) | `{from, to, lines?, approval?}` : fiche entière ou lignes |
 | GET | `/api/v1/cormier/pos/stock` | session | `{places, items[{id, sku?, n, u, stock, min, cost, loc, prepared?}], recipes{menuItemId: [[ingredientId, qté]]}, movements, deductions, cost}` ; coûts à 0 sans `inventory.manage` ni `reports.financial.view` (D-021) |
 | — | envoi / lancement de tournée | | la réponse porte `stockAlerts: [{kind: SHORT|NO_RECIPE|NO_PLACE, item, place?}]` ; l'envoi n'est jamais refusé pour le stock |
+| POST | `/api/v1/cormier/pos/stock/requests` | `stock.request` | `{clientRequestId, ingredientId, fromPlace, toPlace, quantity}` → demande DI-#### (D-022) |
+| POST | `/api/v1/cormier/pos/stock/requests/:id` | selon l'étape | `{action: approve|reject|prepare|dispatch|receive, quantity?, reason?}` ; approve/reject `stock.approve` (pas le demandeur), prepare/dispatch `inventory.manage`, receive demandeur ou `stock.approve` |
+| POST | `/api/v1/cormier/pos/stock/waste` | `stock.request` | `{clientRequestId, ingredientId, place, quantity, reason}` |
+| POST | `/api/v1/cormier/pos/stock/counts` | `inventory.manage` ou `stock.approve` (+ approbation `stock.approve`) | `{clientRequestId, place, lines[{ingredientId, counted}], approval?}` → INV-#### |
+| POST | `/api/v1/cormier/pos/voids/:id/review` | `stock.approve` | `{decision: waste|keep, reason}` : sort d'un article annulé « À vérifier » |
+| — | `GET /stock` | | ajoute `requests`, `waste`, `voidReview`, `notices` (avis qualité) |
 | POST | `/api/v1/cormier/pos/comp` | `orders.create` (+ approbation `orders.cancel`) | `{target: {lineId, qty}, reason, approval?}` : courtoisie sur une ligne |
 | POST | `/api/v1/cormier/pos/refunds` | `bills.print` (+ approbation `refunds.process`) | `{clientRequestId, invoiceNo, amount, method: Cash HTG|Carte bancaire|MonCash|Avoir client, reason, approval?}` → avoir `AV-####` |
 | POST / GET | `/api/v1/cormier/pos/approvals` | `orders.create` / session | Demande d'autorisation à distance ; liste (responsable : toutes, sinon les siennes) |
