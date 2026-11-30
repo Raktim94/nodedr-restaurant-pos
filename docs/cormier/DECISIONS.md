@@ -211,6 +211,17 @@
 - Délai d'attente affiché = heures depuis la dernière entrée du brut (réception, transfert, stock initial) en attendant les réceptions de l'étape 4f.
 - Statut : PROPOSÉE.
 
+## D-026 — Fournisseurs et réceptions de marchandises
+- Date : 30/11/2026 · Règles de la maquette V15.7 ; réutilisation des réceptions NodeDR ; proposée par Claude.
+- **Réception BR-####** par le store (`inventory.manage`), au **Store central**, avec ou sans bon de commande. Le traitement NodeDR est réutilisé (lot et date limite → lot de stock, coût moyen pondéré, quantités reçues du bon) ; il est légèrement étendu pour ranger la marchandise dans un emplacement et tourner dans la même transaction que l'enregistrement Cormier.
+- Avec bon : livré, refusé, accepté = livré − refusé ; jamais plus que le reste à recevoir ; bon « Réception partielle » puis « Clôturé ». Prix = prix du bon sauf prix facturé saisi.
+- Sans bon : prix saisi ou, à défaut, coût moyen actuel.
+- **Écart de prix** : prix facturé > 5 % au-dessus du prix de référence (prix du bon, sinon coût moyen) → réception acceptée mais statut « Écart de prix » et avis aux achats et à la direction.
+- **Une facture fournisseur n'est jamais réceptionnée deux fois** (même fournisseur, même numéro).
+- Statut : « Écart de prix », sinon « À rapprocher » (facture saisie) ou « Facture attendue ». Le rapprochement facture et les paiements viennent à l'étape 4f-2.
+- Fournisseurs : catégorie, devise, conditions, délai, note (table Cormier en plus du fournisseur NodeDR) ; dette = factures non payées (4f-2) ; alerte facture échue ou écart de prix récent.
+- Statut : PROPOSÉE.
+
 ## Décisions en attente
 - Intégrations : version ASI PMS + documentation API ; QuickBooks Online ou Desktop.
 - PIN sur place en complément du centre d'approbations (D-009).

@@ -700,6 +700,87 @@
    ]
   }
  ],
+ "suppliers": [
+  {
+   "id": "s1",
+   "n": "Boucherie du Nord",
+   "cat": "Viandes",
+   "cur": "HTG",
+   "terms": "30 jours",
+   "rate": 4.5,
+   "lead": 2
+  },
+  {
+   "id": "s2",
+   "n": "Pêcheurs de Labadie",
+   "cat": "Poissons, lambi, langouste",
+   "cur": "HTG",
+   "terms": "Comptant",
+   "rate": 4.2,
+   "lead": 1
+  },
+  {
+   "id": "s3",
+   "n": "Distribution Brana",
+   "cat": "Bières et boissons",
+   "cur": "HTG",
+   "terms": "15 jours",
+   "rate": 4.8,
+   "lead": 3
+  },
+  {
+   "id": "s4",
+   "n": "Distributeur Barbancourt",
+   "cat": "Spiritueux",
+   "cur": "USD",
+   "terms": "30 jours",
+   "rate": 4.6,
+   "lead": 5
+  },
+  {
+   "id": "s5",
+   "n": "Marché Cap-Haïtien",
+   "cat": "Fruits et légumes",
+   "cur": "HTG",
+   "terms": "Comptant",
+   "rate": 3.9,
+   "lead": 0
+  }
+ ],
+ "purchaseOrders": [
+  {
+   "sup": "s3",
+   "eta": "30/11",
+   "it": [
+    [
+     "i10",
+     240,
+     115
+    ],
+    [
+     "i13",
+     300,
+     8
+    ]
+   ]
+  },
+  {
+   "sup": "s1",
+   "eta": "29/11",
+   "it": [
+    [
+     "i5",
+     20,
+     420
+    ],
+    [
+     "i1",
+     30,
+     310
+    ]
+   ]
+  }
+ ],
  "transformations": [
   {
    "id": "t1",

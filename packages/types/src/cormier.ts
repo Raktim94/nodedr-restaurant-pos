@@ -342,6 +342,28 @@ export const transformSettingsSchema = z.object({
 });
 export type TransformSettingsDto = z.infer<typeof transformSettingsSchema>;
 
+// --- Étape 4f-1 : réceptions (D-026) ---
+export const receptionSchema = z.object({
+  clientRequestId: z.string().trim().min(8).max(100),
+  supplierId: z.string().min(1).max(60),
+  purchaseOrderId: z.string().min(1).max(60).optional(),
+  invoiceNo: z.string().trim().max(60).optional(),
+  lines: z
+    .array(
+      z.object({
+        ingredientId: z.string().min(1).max(60),
+        delivered: z.number().min(0).max(1_000_000),
+        rejected: z.number().min(0).max(1_000_000).default(0),
+        unitCost: z.number().min(0).max(100_000_000).optional(),
+        lot: z.string().trim().max(40).optional(),
+        expiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      }),
+    )
+    .min(1)
+    .max(60),
+});
+export type ReceptionDto = z.infer<typeof receptionSchema>;
+
 export const approvalRequestSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("void"),

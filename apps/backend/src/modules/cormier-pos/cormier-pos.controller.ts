@@ -10,6 +10,8 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import {
   approvalDecisionSchema,
+  receptionSchema,
+  type ReceptionDto,
   transformRejectSchema,
   transformRunSchema,
   transformSettingsSchema,
@@ -88,6 +90,7 @@ import {
   type Period,
 } from './cormier-foodcost.service';
 import { CormierTransformService } from './cormier-transform.service';
+import { CormierPurchasingService } from './cormier-purchasing.service';
 import { CormierVoidService } from './cormier-void.service';
 import { CormierPosService } from './cormier-pos.service';
 
@@ -106,6 +109,7 @@ export class CormierPosController {
     private readonly production: CormierProductionService,
     private readonly foodCostSvc: CormierFoodCostService,
     private readonly transform: CormierTransformService,
+    private readonly purchasing: CormierPurchasingService,
     private readonly branchAccess: BranchAccessService,
   ) {}
 
@@ -123,7 +127,20 @@ export class CormierPosController {
       ...(await this.store.view(u, branchId, stock.cost)),
       ...(await this.production.view(branchId, stock.cost)),
       ...(await this.transform.view(branchId)),
+      ...(await this.purchasing.view(branchId, stock.cost)),
     };
+  }
+
+  // --- étape 4f-1 : réceptions (D-026) ---
+  @Auth()
+  @Post('stock/receptions')
+  async reception(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body(new ZodValidationPipe(receptionSchema)) dto: ReceptionDto,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.purchasing.receive(u, branchId, dto);
   }
 
   // --- étape 4e : transformations (D-025) ---

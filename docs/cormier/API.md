@@ -71,6 +71,8 @@ Les commandes renvoient `serviceZone` (`id`, `name`, …) dans la liste des comm
 | POST | `/api/v1/cormier/pos/stock/transformation-runs/:id/reject` | idem | `{reason}` |
 | POST | `/api/v1/cormier/pos/stock/transformations/:id/settings` | `stock.approve` ou `production.post` | `{tolerance, maxHours, place}` |
 | — | `GET /stock` | | ajoute `transformations`, `transformPending`, `transformLog`, `yieldNotices` |
+| POST | `/api/v1/cormier/pos/stock/receptions` | `inventory.manage` | `{clientRequestId, supplierId, purchaseOrderId?, invoiceNo?, lines[{ingredientId, delivered, rejected, unitCost?, lot?, expiry?}]}` → BR-#### (D-026) |
+| — | `GET /stock` | | ajoute `suppliers`, `purchaseOrders`, `receptions`, `priceNotices` |
 | POST | `/api/v1/cormier/pos/comp` | `orders.create` (+ approbation `orders.cancel`) | `{target: {lineId, qty}, reason, approval?}` : courtoisie sur une ligne |
 | POST | `/api/v1/cormier/pos/refunds` | `bills.print` (+ approbation `refunds.process`) | `{clientRequestId, invoiceNo, amount, method: Cash HTG|Carte bancaire|MonCash|Avoir client, reason, approval?}` → avoir `AV-####` |
 | POST / GET | `/api/v1/cormier/pos/approvals` | `orders.create` / session | Demande d'autorisation à distance ; liste (responsable : toutes, sinon les siennes) |

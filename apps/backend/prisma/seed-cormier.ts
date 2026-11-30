@@ -271,6 +271,20 @@ async function main() {
     }[];
     recipes: Record<string, [string, number][]>;
     preparations: { id: string; plan: number; ing: [string, number][] }[];
+    suppliers: {
+      id: string;
+      n: string;
+      cat: string;
+      cur: string;
+      terms: string;
+      rate: number;
+      lead: number;
+    }[];
+    purchaseOrders: {
+      sup: string;
+      eta: string;
+      it: [string, number, number][];
+    }[];
     transformations: {
       id: string;
       n: string;
@@ -386,6 +400,58 @@ async function main() {
         lastYield: t.last,
       },
     });
+  // Étape 4f-1: demo suppliers and two open purchase orders (created once).
+  for (const sp of stockData.suppliers) {
+    const id = `${B}-sup-${sp.id}`;
+    await prisma.supplier.upsert({
+      where: { id },
+      update: {},
+      create: {
+        id,
+        branchId: B,
+        name: sp.n,
+        notes: 'Données de démonstration',
+      },
+    });
+    await prisma.cormierSupplierMeta.upsert({
+      where: { supplierId: id },
+      update: {},
+      create: {
+        supplierId: id,
+        branchId: B,
+        category: sp.cat,
+        currency: sp.cur,
+        terms: sp.terms,
+        leadDays: sp.lead,
+        rating: sp.rate,
+      },
+    });
+  }
+  if (!(await prisma.purchaseOrder.count({ where: { branchId: B } })))
+    for (const [k, po] of stockData.purchaseOrders.entries()) {
+      const [d, m] = po.eta.split('/').map(Number);
+      await prisma.purchaseOrder.create({
+        data: {
+          branchId: B,
+          supplierId: `${B}-sup-${po.sup}`,
+          poNumber: `PO-${String(k + 1).padStart(4, '0')}`,
+          status: 'SENT',
+          expectedDate: new Date(
+            Date.UTC(new Date().getUTCFullYear(), m - 1, d),
+          ),
+          notes: 'Données de démonstration',
+          totalAmount: po.it.reduce((a, [, q, c]) => a + q * c, 0),
+          createdById: admin.id,
+          items: {
+            create: po.it.map(([i, q, c]) => ({
+              ingredientId: `${B}-ing-${i}`,
+              quantityOrdered: q,
+              unitCost: c,
+            })),
+          },
+        },
+      });
+    }
   for (const [pid, lines] of Object.entries(stockData.recipes)) {
     const menuItemId = `${B}-${pid}`;
     if (!(await prisma.menuItem.findUnique({ where: { id: menuItemId } })))

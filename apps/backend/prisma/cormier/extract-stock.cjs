@@ -9,8 +9,8 @@ const src=[line('const INV='),line('const IB='),line('const R='),line("[['i20'")
  'const PB={},STLOC={bar:"Bar",cuisine:"Cuisine principale",grill:"Grill",pdj:"Cuisine petit-déj."};',
  line('const TOL0='),block('const TRANS=[','const TPEND='),line('const TPEND='),line('const TLOG='),
  block('function postTr(','function trPrio('),block('const PREP=[','V.production='),
- 'globalThis.out={INV,R,PREP,TRANS};'].join('\n');
+ line('const SUP=[').split('\n')[0],line('const PO=['),'globalThis.out={INV,R,PREP,TRANS,SUP,PO};'].join('\n');
 const ctx={console,Math,Number,Object,JSON,Date,String,Array};ctx.globalThis=ctx;vm.runInNewContext(src,ctx);
-const {INV,R,PREP,TRANS}=ctx.out;
-fs.writeFileSync(process.argv[3],JSON.stringify({items:INV.map(i=>({id:i.id,sku:i.sku||null,n:i.n,u:i.u,stock:i.stock,min:i.min,cost:Math.round(i.cost*100)/100,loc:i.loc,prepared:!!i.prepared})),recipes:R,preparations:PREP.map(p=>({id:p.id,n:p.n,u:p.u,plan:p.plan,ing:p.ing})),transformations:TRANS.map(x=>({id:x.id,n:x.n,src:x.src,outs:x.outs,last:x.last,loc:x.loc,maxH:x.maxH,tol:x.tol}))},null,1));
+const {INV,R,PREP,TRANS,SUP,PO}=ctx.out;
+fs.writeFileSync(process.argv[3],JSON.stringify({items:INV.map(i=>({id:i.id,sku:i.sku||null,n:i.n,u:i.u,stock:i.stock,min:i.min,cost:Math.round(i.cost*100)/100,loc:i.loc,prepared:!!i.prepared})),recipes:R,preparations:PREP.map(p=>({id:p.id,n:p.n,u:p.u,plan:p.plan,ing:p.ing})),suppliers:SUP.map(x=>({id:x.id,n:x.n,cat:x.cat,cur:x.cur,terms:x.terms,rate:x.rate,lead:x.lead})),purchaseOrders:PO.filter(p=>p.st!=='Clôturé').map(p=>({sup:p.sup,eta:p.eta,it:p.it.map(([i,q,pc])=>[i,q,pc])})),transformations:TRANS.map(x=>({id:x.id,n:x.n,src:x.src,outs:x.outs,last:x.last,loc:x.loc,maxH:x.maxH,tol:x.tol}))},null,1));
 console.log(INV.length,'items',Object.keys(R).length,'recipes');

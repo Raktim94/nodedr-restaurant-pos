@@ -37,6 +37,8 @@ Mis à jour : 29/11/2026 · Référence upstream : `77ed261` (NodeDR v1.47.0-3)
 | Écran Food cost (Chrome) | 30/11/2026 | Cloud Claude | Direction : semaine vide (lundi), mois avec Grill, Bar et Cuisine principale ; écarts valorisés |
 | Backend transformations (unitaires rendement/coût 4/4, e2e saisie-validation-rejet-réglages 3/3) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **réussis** (cormier 56/56) |
 | Parcours transformation (Chrome) | 30/11/2026 | Cloud Claude | Chef : TR-0034 poisson 4 kg ; direction : validation, rendement 78,8 %, stocks brut et filets à jour |
+| Backend e2e réceptions (TEST 19 : sans bon, écart de prix, bon partiel puis complet, facture en double) | 30/11/2026 | Cloud Claude, PostgreSQL 16 | **3/3** (cormier 59/59) |
+| Parcours réception (Chrome) | 30/11/2026 | Cloud Claude | Store : contrôle du bon PO-0002 (5 kg de porc refusés), BR-0211 « Facture attendue », bon en réception partielle |
 | Matériel (T27) | — | — | Non exécutés |
 
 ## Fonctionnalités

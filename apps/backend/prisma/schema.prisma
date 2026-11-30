@@ -4426,3 +4426,42 @@ model CormierTransformationRun {
   @@index([branchId, status])
   @@map("cormier_transformation_runs")
 }
+
+// Cormier RMS étape 4f (D-026) — supplier details the V15.7 screens need.
+model CormierSupplierMeta {
+  supplierId String   @id
+  branchId   String
+  category   String?
+  currency   String   @default("HTG") // HTG | USD
+  terms      String? // Comptant, 15 jours, 30 jours…
+  leadDays   Int      @default(1)
+  rating     Decimal? @db.Decimal(3, 1)
+  updatedAt  DateTime @updatedAt
+
+  @@index([branchId])
+  @@map("cormier_supplier_meta")
+}
+
+// Reception BR-#### on top of the NodeDR goods receipt: supplier invoice
+// number, refused quantities, price gaps and matching status.
+model CormierReception {
+  id              String   @id @default(cuid())
+  branchId        String
+  number          Int
+  goodsReceiptId  String   @unique
+  supplierId      String
+  purchaseOrderId String?
+  invoiceNo       String?
+  lines           Json // [{ingredientId, delivered, rejected, accepted, unitCost, reference, lot, expiry}]
+  priceGaps       Json     @default("[]")
+  status          String // À rapprocher | Facture attendue | Écart de prix | Rapprochée
+  clientRequestId String
+  createdById     String
+  createdAt       DateTime @default(now())
+
+  @@unique([branchId, number])
+  @@unique([branchId, clientRequestId])
+  @@unique([branchId, supplierId, invoiceNo])
+  @@index([branchId, createdAt])
+  @@map("cormier_receptions")
+}

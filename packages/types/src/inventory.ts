@@ -134,6 +134,8 @@ export const goodsReceiptSchema = z.object({
   supplierId: z.string(),
   purchaseOrderId: z.string().optional(),
   notes: z.string().optional(),
+  // Cormier RMS (D-026): stock place the goods enter (StockLevel + movement).
+  locationId: z.string().optional(),
   items: z.array(goodsReceiptItemSchema).min(1),
 });
 export type GoodsReceiptDto = z.infer<typeof goodsReceiptSchema>;
