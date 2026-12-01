@@ -378,5 +378,6 @@
   "signup.statusError": "Can't reach the server right now, so sign-up is unavailable. Check the connection and try again.",
   "signup.retry": "Try again",
   "signup.setupToken": "Setup token",
-  "signup.setupTokenHint": "Shown in the server console, or saved in the setup-token file on the server. Only the server operator can see it."
+  "signup.setupTokenHint": "Shown in the server console, or saved in the setup-token file on the server. Only the server operator can see it.",
+  "order.orderPlacedAnnouncement": "Order {number} placed successfully"
 }

@@ -378,5 +378,6 @@
   "signup.statusError": "No se puede conectar con el servidor ahora, así que el registro no está disponible. Revisa la conexión e inténtalo de nuevo.",
   "signup.retry": "Reintentar",
   "signup.setupToken": "Token de configuración",
-  "signup.setupTokenHint": "Aparece en la consola del servidor o en el archivo setup-token del servidor. Solo el operador del servidor puede verlo."
+  "signup.setupTokenHint": "Aparece en la consola del servidor o en el archivo setup-token del servidor. Solo el operador del servidor puede verlo.",
+  "order.orderPlacedAnnouncement": "Pedido {number} realizado correctamente"
 }

@@ -394,15 +394,26 @@ export class ImportsService {
             _max: { sortOrder: true },
           })
         )._max.sortOrder ?? 0;
-      for (const [i, name] of newCategories.entries()) {
-        const c = await db.menuCategory.create({
-          data: { branchId, name, sortOrder: base + i + 1 },
+      // Batch new categories/stations in two statements instead of one awaited
+      // INSERT per row (the old N+1). createManyAndReturn keeps cuid() ids and
+      // row order, so the lookups below behave exactly as before.
+      if (newCategories.length) {
+        const created = await db.menuCategory.createManyAndReturn({
+          data: newCategories.map((name, i) => ({
+            branchId,
+            name,
+            sortOrder: base + i + 1,
+          })),
+          select: { id: true, name: true },
         });
-        catId.set(lower(name), c.id);
+        for (const c of created) catId.set(lower(c.name), c.id);
       }
-      for (const name of newStations) {
-        const s = await db.kitchenStation.create({ data: { branchId, name } });
-        stationId.set(lower(name), s.id);
+      if (newStations.length) {
+        const created = await db.kitchenStation.createManyAndReturn({
+          data: newStations.map((name) => ({ branchId, name })),
+          select: { id: true, name: true },
+        });
+        for (const s of created) stationId.set(lower(s.name), s.id);
       }
       const itemBase =
         (
@@ -436,10 +447,27 @@ export class ImportsService {
           })),
         });
       }
+      // Group rows by the exact set of columns they change, then one
+      // updateMany per group. This collapses the per-row UPDATE N+1 into a
+      // handful of statements while keeping Prisma's type handling and
+      // implicit updatedAt bump (a raw-SQL batch would need both by hand).
+      const groups = new Map<
+        string,
+        { ids: string[]; data: (typeof updates)[number]['data'] }
+      >();
       for (const u of updates) {
         if (u.stationName)
           u.data.stationId = stationId.get(lower(u.stationName));
-        await db.menuItem.update({ where: { id: u.id }, data: u.data });
+        const keys = Object.keys(u.data)
+          .filter((k) => u.data[k as keyof typeof u.data] !== undefined)
+          .sort()
+          .join('|');
+        const group = groups.get(keys) ?? { ids: [], data: u.data };
+        group.ids.push(u.id);
+        groups.set(keys, group);
+      }
+      for (const { ids, data } of groups.values()) {
+        await db.menuItem.updateMany({ where: { id: { in: ids } }, data });
       }
     }
     return {
@@ -603,27 +631,49 @@ export class ImportsService {
           }));
         if (moves.length) await db.stockMovement.createMany({ data: moves });
       }
+      // Same N+1 collapse as the menu path: group by the exact changed-column
+      // set, one updateMany per group, and a single createMany for every
+      // opening-stock ledger row (the currentStock write stays in this same
+      // transaction, so cache and ledger cannot diverge).
+      const groups = new Map<
+        string,
+        { ids: string[]; data: (typeof updates)[number]['data'] }
+      >();
+      const moves: {
+        branchId: string;
+        ingredientId: string;
+        type: 'ADJUSTMENT';
+        quantity: number;
+        note: string;
+        createdById: string;
+      }[] = [];
       for (const u of updates) {
-        await db.ingredient.update({
-          where: { id: u.id },
-          data: {
-            ...u.data,
-            ...(u.opening ? { currentStock: u.opening } : {}),
-          },
-        });
+        const data = {
+          ...u.data,
+          ...(u.opening ? { currentStock: u.opening } : {}),
+        };
+        const keys = Object.keys(data)
+          .filter((k) => data[k as keyof typeof data] !== undefined)
+          .sort()
+          .join('|');
+        const group = groups.get(keys) ?? { ids: [], data };
+        group.ids.push(u.id);
+        groups.set(keys, group);
         if (u.opening) {
-          await db.stockMovement.create({
-            data: {
-              branchId,
-              ingredientId: u.id,
-              type: 'ADJUSTMENT',
-              quantity: u.opening,
-              note,
-              createdById: userId,
-            },
+          moves.push({
+            branchId,
+            ingredientId: u.id,
+            type: 'ADJUSTMENT',
+            quantity: u.opening,
+            note,
+            createdById: userId,
           });
         }
       }
+      for (const { ids, data } of groups.values()) {
+        await db.ingredient.updateMany({ where: { id: { in: ids } }, data });
+      }
+      if (moves.length) await db.stockMovement.createMany({ data: moves });
     }
     return {
       rows: planned,

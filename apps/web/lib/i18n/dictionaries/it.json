@@ -378,5 +378,6 @@
   "signup.statusError": "Impossibile raggiungere il server in questo momento, quindi la registrazione non è disponibile. Controlla la connessione e riprova.",
   "signup.retry": "Riprova",
   "signup.setupToken": "Token di configurazione",
-  "signup.setupTokenHint": "Mostrato nella console del server o salvato nel file setup-token sul server. Solo l'operatore del server può vederlo."
+  "signup.setupTokenHint": "Mostrato nella console del server o salvato nel file setup-token sul server. Solo l'operatore del server può vederlo.",
+  "order.orderPlacedAnnouncement": "Ordine {number} effettuato con successo"
 }

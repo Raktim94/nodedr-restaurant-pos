@@ -77,6 +77,7 @@ export function IncomingOrderCard({ order, branchId }: { order: IncomingOrder; b
       <div className="flex gap-2">
         <Button
           className="h-12 flex-1 text-base"
+          aria-label={`${t("Accept")} ${t("order #", { orderNumber: order.orderNumber })}`}
           disabled={accept.isPending}
           onClick={() =>
             accept.mutate(order.id, {
@@ -88,7 +89,7 @@ export function IncomingOrderCard({ order, branchId }: { order: IncomingOrder; b
           <Check className="h-5 w-5" aria-hidden />
           {accept.isPending ? t("Accepting…") : t("Accept")}
         </Button>
-        <Button variant="destructive" className="h-12 px-4" onClick={() => setDeclineOpen(true)}>
+        <Button variant="destructive" className="h-12 px-4" aria-label={`${t("Decline")} ${t("order #", { orderNumber: order.orderNumber })}`} onClick={() => setDeclineOpen(true)}>
           <X className="h-5 w-5" aria-hidden />
           {t("Decline")}
         </Button>

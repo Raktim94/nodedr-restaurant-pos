@@ -366,6 +366,9 @@ export default function PublicMenuPage({
   if (placed) {
     return (
       <div lang={LOCALE_TAGS[locale]} className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background px-6 text-center">
+        <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+          {t("order.orderPlacedAnnouncement", { number: placed.orderNumber })}
+        </div>
         <div className="relative flex h-10 w-10 items-center justify-center">
           <PopBurst />
           <CheckCircle2 className="h-10 w-10 text-success" />
@@ -511,6 +514,7 @@ export default function PublicMenuPage({
                             variant="outline"
                             size="sm"
                             className="shrink-0"
+                            aria-label={`${t("order.add")} ${item.name}`}
                             onClick={() => handleAdd(item)}
                             disabled={pauseLabels.has(item.id)}
                           >
@@ -670,7 +674,7 @@ export default function PublicMenuPage({
             </Button>
           </div>
           {placeOrder.isError && !(placeOrder.error instanceof ApiError && placeOrder.error.pausedItems.length && blockedByPause) && (
-            <p className="mx-auto mt-2 max-w-lg text-center text-xs text-destructive">
+            <p role="alert" className="mx-auto mt-2 max-w-lg text-center text-xs text-destructive">
               {placeOrder.error instanceof ApiError
                 ? t(placeOrder.error.message)
                 : t("order.couldNotPlace")}

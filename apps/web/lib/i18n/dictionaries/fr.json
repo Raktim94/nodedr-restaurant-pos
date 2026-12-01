@@ -307,5 +307,6 @@
   "signup.statusError": "Impossible de joindre le serveur pour le moment, l'inscription est donc indisponible. Vérifiez la connexion et réessayez.",
   "signup.retry": "Réessayer",
   "signup.setupToken": "Jeton de configuration",
-  "signup.setupTokenHint": "Affiché dans la console du serveur ou enregistré dans le fichier setup-token du serveur. Seul l'opérateur du serveur peut le voir."
+  "signup.setupTokenHint": "Affiché dans la console du serveur ou enregistré dans le fichier setup-token du serveur. Seul l'opérateur du serveur peut le voir.",
+  "order.orderPlacedAnnouncement": "Commande {number} passée avec succès"
 }

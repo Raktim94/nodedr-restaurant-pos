@@ -20,6 +20,7 @@ import { useBranch } from "@/hooks/use-branch";
 import { useKdsSound } from "@/hooks/use-kds-sound";
 import { useKdsIncoming, useKdsStations, useKdsTickets, useKdsTicketsWithPending, type KotTicket } from "@/hooks/use-kds";
 import { useKdsStationPreference } from "@/hooks/use-kds-station";
+import { useKdsAnnouncements } from "@/hooks/use-kds-announcements";
 import { installAudioUnlock } from "@/lib/audio-unlock";
 import { resolveStation } from "@/lib/kds-station";
 import { cn } from "@/lib/utils";
@@ -55,9 +56,18 @@ export default function KdsPage() {
   const showingSaved = tickets.isError && !!tickets.data;
   const byStatus = (status: KotStatusDto): KotTicket[] => shown.filter((t) => t.status === status);
   const pendingOrders = incoming.data ?? [];
+  // One persistent live region per urgency level. Always mounted (never
+  // inserted with text) so screen readers reliably announce updates.
+  const announcements = useKdsAnnouncements(branchId, tickets.data, translate);
 
   return (
     <div className="flex min-h-[calc(100dvh-10rem)] flex-col gap-4 lg:h-[calc(100dvh-8rem)]">
+      <div aria-live="polite" aria-atomic="true" className="sr-only" role="status">
+        {announcements.polite}
+      </div>
+      <div aria-live="assertive" aria-atomic="true" className="sr-only" role="alert">
+        {announcements.assertive}
+      </div>
       <div>
         <h1 className="text-2xl font-semibold sm:text-[32px] tracking-tight text-foreground">
           {translate("Kitchen Display")}

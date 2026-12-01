@@ -378,5 +378,6 @@
   "signup.statusError": "Não foi possível contactar o servidor agora, por isso o registo não está disponível. Verifique a ligação e tente novamente.",
   "signup.retry": "Tentar novamente",
   "signup.setupToken": "Token de configuração",
-  "signup.setupTokenHint": "Aparece na consola do servidor ou no ficheiro setup-token do servidor. Só o operador do servidor o pode ver."
+  "signup.setupTokenHint": "Aparece na consola do servidor ou no ficheiro setup-token do servidor. Só o operador do servidor o pode ver.",
+  "order.orderPlacedAnnouncement": "Pedido {number} realizado com sucesso"
 }
