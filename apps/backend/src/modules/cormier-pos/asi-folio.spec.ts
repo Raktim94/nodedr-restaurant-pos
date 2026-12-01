@@ -90,7 +90,12 @@ describe('mapStay', () => {
     expect(maint.st).toBe('ooo');
     expect(maint.usd).toBeNull();
     expect(departureAlerts([due, maint])).toMatchObject([
-      { id: '19:2026-12-01', room: '19', usd: 1012, to: ['compta', 'floor', 'caissier', 'direction'] },
+      {
+        id: '19:2026-12-01',
+        room: '19',
+        usd: 1012,
+        to: ['compta', 'floor', 'caissier', 'direction'],
+      },
     ]);
   });
 });

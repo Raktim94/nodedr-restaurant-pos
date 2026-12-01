@@ -11,12 +11,7 @@ import type {
   SessionUser,
 } from '@nodedr-restaurant/types';
 import { AuditService } from '../../audit/audit.service';
-import {
-  idDocNeedsSeal,
-  maskIdDoc,
-  readIdDoc,
-  writeIdDoc,
-} from './id-doc';
+import { idDocNeedsSeal, maskIdDoc, readIdDoc, writeIdDoc } from './id-doc';
 import { PrismaService } from '../../prisma/prisma.service';
 import { OrdersService } from '../orders/orders.service';
 import { CormierBillingService } from './cormier-billing.service';
@@ -381,7 +376,7 @@ export class CormierPosService {
         cid: o.customerId,
         name: o.customer?.name ?? o.guestName ?? '',
         room: o.customer?.cormierProfile?.room ?? '',
-        t: hm(b.closedAt!),
+        t: b.closedAt ? hm(b.closedAt) : '',
         srv: o.createdBy?.name ?? '',
         zone: o.serviceZone?.name ?? '',
         tot: tt.tot,

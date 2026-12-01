@@ -76,7 +76,11 @@ export function stayStatus(row: AsiStayRow, today: string): AsiRoom['st'] {
   return 'occ';
 }
 
-export function mapStay(row: AsiStayRow, today: string, usdRate: number): AsiRoom {
+export function mapStay(
+  row: AsiStayRow,
+  today: string,
+  usdRate: number,
+): AsiRoom {
   const st = stayStatus(row, today);
   const named = st === 'occ' || st === 'dep';
   const usd = named ? folioBalanceUsd(row) : null;

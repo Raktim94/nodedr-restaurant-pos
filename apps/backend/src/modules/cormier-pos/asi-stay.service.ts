@@ -46,6 +46,33 @@ type AsiEnv = {
 
 type Cache = { today: string; rows: AsiStayRow[]; syncedAt: string };
 
+/** mssql 9 ships no types. The pool is the only surface this reader uses. */
+type AsiPool = {
+  close(): Promise<void>;
+  request(): {
+    query(q: string): Promise<{ recordset: Record<string, unknown>[] }>;
+  };
+};
+
+type AsiSql = {
+  default: {
+    ConnectionPool: new (config: {
+      server: string;
+      port: number;
+      user: string;
+      password: string;
+      database: string;
+      connectionTimeout: number;
+      requestTimeout: number;
+      options: {
+        encrypt: boolean;
+        trustServerCertificate: boolean;
+        enableArithAbort: boolean;
+      };
+    }) => { connect(): Promise<AsiPool> };
+  };
+};
+
 /**
  * One background reader for ASI FrontDesk. Cashiers never open SQL Server:
  * they read this cache through the Cormier API. Nothing is written to ASI.
@@ -53,7 +80,7 @@ type Cache = { today: string; rows: AsiStayRow[]; syncedAt: string };
 @Injectable()
 export class AsiStayService implements OnModuleInit {
   private readonly log = new Logger(AsiStayService.name);
-  private pool: { close(): Promise<void>; request(): { query(q: string): Promise<{ recordset: Record<string, unknown>[] }> } } | null = null;
+  private pool: AsiPool | null = null;
   private refreshing: Promise<void> | null = null;
   private cache: Cache | null = null;
   private lastError: string | null = null;
@@ -121,7 +148,7 @@ export class AsiStayService implements OnModuleInit {
     const cfg = this.env();
     if (!cfg) return;
     try {
-      const sql = await import('mssql');
+      const sql = (await import('mssql')) as AsiSql;
       if (!this.pool) {
         this.pool = await new sql.default.ConnectionPool({
           server: cfg.server,
@@ -147,7 +174,8 @@ export class AsiStayService implements OnModuleInit {
       this.lastError = null;
       this.log.log(`ASI read ${rows.length} rooms`);
     } catch (e) {
-      this.lastError = e instanceof Error ? e.message : 'Lecture ASI impossible';
+      this.lastError =
+        e instanceof Error ? e.message : 'Lecture ASI impossible';
       this.log.warn(`ASI read failed: ${this.lastError}`);
       if (this.pool) {
         await this.pool.close().catch(() => undefined);
@@ -163,9 +191,12 @@ function num(v: unknown): number {
 }
 
 function str(v: unknown): string | null {
-  if (v == null) return null;
-  const s = String(v).trim();
-  return s || null;
+  if (typeof v === 'string') return v.trim() || null;
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+  if (v instanceof Date && !Number.isNaN(v.getTime())) {
+    return v.toISOString();
+  }
+  return null;
 }
 
 function dedupe(rows: AsiStayRow[]): AsiStayRow[] {
