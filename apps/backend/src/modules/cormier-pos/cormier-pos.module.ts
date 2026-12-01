@@ -15,6 +15,7 @@ import { CormierPurchasingService } from './cormier-purchasing.service';
 import { CormierProcurementService } from './cormier-procurement.service';
 import { CormierVoidService } from './cormier-void.service';
 import { CustomerLockService } from './customer-lock.service';
+import { AsiStayService } from './asi-stay.service';
 import { CormierPosController } from './cormier-pos.controller';
 import { CormierPosService } from './cormier-pos.service';
 
@@ -23,6 +24,7 @@ import { CormierPosService } from './cormier-pos.service';
   controllers: [CormierPosController],
   providers: [
     CormierPosService,
+    AsiStayService,
     CormierBillingService,
     CormierCashService,
     CormierCreditService,

@@ -225,7 +225,8 @@ export class CormierPosService {
       accounts[cid] = {
         orderId: o.id,
         opened: dayHm(o.createdAt),
-        srv: rounds.at(-1)?.srv ?? names.get(o.createdById) ?? '',
+        openedBy: names.get(o.createdById) ?? rounds[0]?.srv ?? '',
+        srv: names.get(o.createdById) ?? rounds[0]?.srv ?? '',
         otype: 'dine',
         rounds,
         cart: [],
@@ -263,6 +264,7 @@ export class CormierPosService {
       const acc = (accounts[r.customerId] ??= {
         orderId: null,
         opened: dayHm(r.createdAt),
+        openedBy: names.get(r.createdById) ?? '',
         srv: names.get(r.createdById) ?? '',
         otype: 'dine',
         rounds: [],

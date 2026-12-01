@@ -37,6 +37,7 @@ const fetch=(url,init={})=>{calls.push({url,method:init.method||'GET',body:init.
  if(url.startsWith('/api/v1/cormier/pos/refunds')){const b=JSON.parse(init.body);return b.approval?reply(201,{creditNoteNo:'AV-0001'}):reply(403,{code:'APPROVAL_REQUIRED',message:'x'})}
  if(url.startsWith('/api/v1/cormier/pos/customers/k1/payments'))return reply(201,{closed:false,tt:{due:1155}});
  if(url.startsWith('/api/v1/cormier/pos/transfer'))return reply(201,{moved:2,whole:true});
+ if(url.startsWith('/api/v1/cormier/pos/asi/sync'))return reply(200,{configured:false,syncedAt:null,error:null,currency:'USD',rate:130,rooms:[],alerts:[]});
  return reply(404,{message:'not found '+url})};
 const data=new Map(),location={protocol:'http:',search:'',hash:''};
 const ctx={document,window:{addEventListener(){}},location,history:{replaceState(_,__,x){location.hash=x}},localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)},setInterval(){},clearInterval(){},setTimeout(){},matchMedia:()=>({matches:false,addEventListener(){}}),URLSearchParams,crypto:require('node:crypto').webcrypto,console,scrollTo(){},fetch,globalThis:null};
@@ -64,8 +65,10 @@ const toasts=()=>nodes.get('#toasts')?.innerHTML||'';
  // Envoi : alerte de stock affichée, le service n'est pas bloqué.
  d.setSel('k1');d.A.k1.cart=[['m1',1,'']];await d.ACT.send();await tick();
  assert.ok(toasts().includes('Stock à vérifier')&&toasts().includes('Poulet frais'));
- // Actions encore non reliées (PMS) : refusées sans appel.
+ // Synchro ASI : un appel au serveur Cormier, pas à SQL, et rien si ce n'est pas configuré.
  const n=calls.length;d.ACT.pmssync?.();await tick();
- assert.equal(calls.length,n,'aucun appel envoyé');assert.ok(toasts().includes('pas encore'));
+ assert.equal(calls.length,n+2,'synchro puis relecture du cache');
+ assert.ok(calls[n].url.includes('/asi/sync')&&calls[n].method==='POST');
+ assert.ok(toasts().includes('pas configuré'));
  console.log('PASS étape 4a : stock, mouvements, déductions et fiches du serveur ; alerte à l’envoi ; écritures de stock non reliées');
 })().catch(e=>{console.error(e);process.exit(1)});

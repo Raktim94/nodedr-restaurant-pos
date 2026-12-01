@@ -23,6 +23,14 @@ services:
     pull_policy: build
     environment:
       UPDATER_URL: ""
+      # Lecture seule ASI FrontDesk. Vide = pas de synchro (l'écran reste vide).
+      # Le test La Réserve : hôte du PC FRONTDESK, port 50827, base ASIFD600.
+      # ASI_USER est un compte SQL de lecture, pas le compte Windows lareserveadmin.
+      ASI_HOST: ${ASI_HOST:-}
+      ASI_PORT: ${ASI_PORT:-50827}
+      ASI_USER: ${ASI_USER:-}
+      ASI_PASSWORD: ${ASI_PASSWORD:-}
+      ASI_DATABASE: ${ASI_DATABASE:-ASIFD600}
 
   web:
     image: cormier-rms-web:${CORMIER_VERSION:-dev}

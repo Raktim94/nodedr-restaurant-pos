@@ -105,6 +105,7 @@ import { CormierTransformService } from './cormier-transform.service';
 import { CormierPurchasingService } from './cormier-purchasing.service';
 import { CormierProcurementService } from './cormier-procurement.service';
 import { CormierVoidService } from './cormier-void.service';
+import { AsiStayService } from './asi-stay.service';
 import { CormierPosService } from './cormier-pos.service';
 
 // Cormier RMS — POS of the V15.7 interface (étape 2).
@@ -125,6 +126,7 @@ export class CormierPosController {
     private readonly purchasing: CormierPurchasingService,
     private readonly procurement: CormierProcurementService,
     private readonly branchAccess: BranchAccessService,
+    private readonly asi: AsiStayService,
   ) {}
 
   // Stock, movements, sales deductions and recipe lines (étape 4a, D-021).
@@ -389,7 +391,21 @@ export class CormierPosController {
     @Query('branchId') branchId: string,
   ) {
     await this.branchAccess.assertAccess(u.restaurantId, branchId);
-    return this.pos.bootstrap(u, branchId);
+    const data = await this.pos.bootstrap(u, branchId);
+    return { ...data, asi: this.asi.view(data.rates.usd) };
+  }
+
+  /** One immediate read. Cashiers still receive the cache, not a SQL session. */
+  @Auth()
+  @Post('asi/sync')
+  async asiSync(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    await this.asi.refresh();
+    const usd = await this.billing.usdRate(branchId);
+    return this.asi.view(usd);
   }
 
   @Auth('orders.create')

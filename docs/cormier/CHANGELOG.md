@@ -4,12 +4,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le changelog 
 
 ## [Non publié]
 ### Sécurité
+- 30/11/2026 — **Lecture ASI** : `@azure/identity` est figé à 4.2.1 (GHSA-m5vv-6r4h-3vj9). `tedious` 15 l'embarquait en 2.1.0. La connexion Cormier reste l'identifiant SQL, pas Azure AD.
 - 30/11/2026 — **Pièce d'identité** : le numéro est chiffré au repos (AES-GCM, lié au client). L'écran montre les 4 derniers caractères, sauf pour `customers.manage`. Un numéro encore en clair est rechiffré à la prochaine ouverture du POS. L'audit ne contient toujours pas le numéro.
 
 ### Corrigé
 - 30/11/2026 — **Production du jour** : le pourcentage n'est calculé que sur les préparations au plan positif. Liste vide ou plan à zéro : titre « Production du jour », barre à 0 % et message « Aucune préparation enregistrée » (plus de « NaN % » ni « Infinity % »). Tests : `test-stock`, `test-live10`.
 
 ### Ajouté
+- 30/11/2026 — **Chambres ASI en lecture** : le serveur Cormier relit ASI toutes les 3 minutes (chambre, client, arrivée, départ, solde folio en USD et en HTG au taux du jour). Les caisses lisent ce cache. Pastille « Départ aujourd'hui » et notification unique au comptable, au floor, à la caisse et à la direction si le solde USD est positif. Rien n'est écrit dans ASI. Sans `ASI_HOST` / `ASI_USER` / `ASI_PASSWORD`, la liste reste vide.
 - 30/11/2026 — **Installation sur poste d'essai** : cache des paquets pnpm dans la construction Docker et réglages réseau patients (connexion lente), conteneurs renommés `cormier-rms-*`, script `deploy/cormier/seed-dev.sh` pour les données de test, guide B3 mis à jour (retour d'essai sur le Mac de Ricardo).
 - 30/11/2026 — **Étape 4f-2 : achats et dette fournisseurs** : demande d'achat DA-#### par articles et quantités, approbation ou rejet motivé (`purchase.approve`, pas le demandeur), cotations CT-#### facultatives et comparées, bon BC-#### depuis une cotation ou « Sans cotation », facture fournisseur rapprochée avec la réception (écart signalé), échéance selon les conditions, paiement partiel ou total par le comptable hors caisse ; écrans Achats et Fournisseurs (réceptions à facturer, factures à payer, dette) sur données réelles ; numéros de bon de la démonstration en BC- (D-027). Migration `20261130190000_cormier_purchasing`. Tests : e2e `cormier-procurement` 4/4 (cormier 63/63), pont `test-live14`.
 - 30/11/2026 — **Étape 4f-1 : fournisseurs et réceptions** : réception BR-#### au Store central avec ou sans bon de commande (livré, refusé, accepté, lot, date limite, coût moyen), écart de prix > 5 % signalé, facture jamais reçue deux fois ; écrans Réceptions, Achats (bons ouverts) et Fournisseurs sur données réelles ; réception NodeDR rendue réutilisable avec emplacement (D-026). Migration `20261130170000_cormier_receptions`. Tests : e2e `cormier-reception` 3/3, pont `test-live13`.
