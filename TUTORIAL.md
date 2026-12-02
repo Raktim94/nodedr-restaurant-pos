@@ -192,6 +192,19 @@ Staff **clock in and out** from **Attendance** and can request leave. Managers s
 3. Tips collected in the period are **split by hours worked**.
 4. Review the lines, then **finalize**. Finalized runs feed the profit & loss report.
 
+### Allergen information
+
+Open **Kitchen & menu → Allergen information**, or use the link from Menu/Inventory. An authorized manager can
+opt in per branch, define the tracked allergen list and record source declarations for ingredients, dishes and options.
+Review the nested composition, then explicitly confirm the product/source coverage. Saving a declaration and
+recording a review are separate actions. Changes to sources, composition or the tracked list require a fresh review;
+known warnings remain visible while information is incomplete.
+
+QR and kiosk customers see a restricted summary, including selected options. Mobile snapshots are clearly treated
+as potentially stale. Empty lists never mean a dish is safe, and declarations do not rule out cross-contact. This
+workflow still needs professional/local validation before operational reliance. See the [allergen guide](docs/ALLERGENS.md)
+for permissions, examples, deadlines, supplier limitations and retained history.
+
 ## 8. Inventory
 
 **Inventory** tracks ingredients, with stock, reorder level and weighted-average cost.
