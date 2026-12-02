@@ -403,6 +403,8 @@ Campaign email is sent through your own SMTP server. Set on the backend:
 `SMTP_URL=smtp://user:pass@host:587` and `SMTP_FROM="My Cafe <hello@mycafe.com>"`.
 Without them, email campaigns refuse to send (nothing is queued silently).
 
+For a step-by-step example, see the [SendLayer SMTP setup guide](sendlayer-email.md). SendLayer sponsors OrderRestro and is one optional provider; you may use another SMTP service. SendLayer does not permit bulk promotional campaigns under its acceptable-use policy.
+
 ## Two-factor authentication
 
 Each user can turn on authenticator-app 2FA under **Settings > Security**.

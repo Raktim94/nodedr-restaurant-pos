@@ -1,5 +1,7 @@
 import {
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   NotFoundException,
   BadRequestException,
   ConflictException,
@@ -22,6 +24,7 @@ import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { TwoFactorService } from './two-factor.service';
 import { SetupTokenService } from './setup-token.service';
+import { AttemptLimiter } from './attempt-limiter';
 
 // Arbitrary constant: the Postgres advisory lock that serialises sign-ups.
 const SIGNUP_LOCK_KEY = 7_402_911_001;
@@ -31,8 +34,17 @@ import {
   type PermissionSource,
 } from './effective-permissions';
 
+// A PIN is 4-8 digits, so guessing it must be slowed per account, not only per address.
+const PIN_MAX_FAILURES = 8;
+const PIN_WINDOW_MS = 15 * 60_000;
+
 @Injectable()
 export class AuthService {
+  private readonly pinAttempts = new AttemptLimiter(
+    PIN_MAX_FAILURES,
+    PIN_WINDOW_MS,
+  );
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
@@ -345,10 +357,19 @@ export class AuthService {
       );
     }
 
+    const wait = this.pinAttempts.retryAfterSeconds(user.id);
+    if (wait > 0) {
+      throw new HttpException(
+        `Too many incorrect PINs. Try again in ${Math.ceil(wait / 60)} min, or sign in with your password.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
     const valid = await bcrypt.compare(dto.pin, user.pinHash);
     if (!valid) {
+      this.pinAttempts.recordFailure(user.id);
       throw new UnauthorizedException('Incorrect PIN');
     }
+    this.pinAttempts.reset(user.id);
 
     return this.issueSession(user);
   }

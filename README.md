@@ -24,7 +24,9 @@ dine-in, takeaway, delivery and kitchen operations.
 
 Developed by [NodeDR Infotech Private Limited](https://www.nodedr.com/)
 
-**[Try OrderRestro](https://orderrestro.nodedr.com/)** · **[Case study](https://www.raktimranjit.com/projects/orderrestro)** · **[Maintainer: Raktim Ranjit](https://www.raktimranjit.com/)**
+**Powered by [SendLayer](https://sendlayer.com/?utm_source=orderrestro&utm_campaign=opensource-sponsorship).**
+
+**[Try the live demo](https://orderrestro-demo.nodedrdev.com/demo)** (sample data, no sign-up, resets every 3 hours) · **[Try OrderRestro](https://orderrestro.nodedr.com/)** · **[Case study](https://www.raktimranjit.com/projects/orderrestro)** · **[Maintainer: Raktim Ranjit](https://www.raktimranjit.com/)**
 
 <p align="center">
   <a href="https://orderrestro.nodedr.com/"><img src="https://img.shields.io/badge/Go%20to%20the%20OrderRestro%20website-orderrestro.nodedr.com-E0234E?style=for-the-badge" alt="Go to the OrderRestro website"></a>
@@ -213,9 +215,9 @@ and on the guest QR ordering page. Staff can switch languages from the top bar w
 The browser remembers the choice. Restaurant records, including customer and dish names, keep
 the text entered by staff.
 
-### What's new in 1.47.2
+### What's new in 1.47.3
 
-Security: first-run setup needs a server-side setup token, sign-up stays closed after the first owner, and the app asks search engines not to index it. See [FIRST-RUN-SETUP](docs/FIRST-RUN-SETUP.md).
+Security: restaurants sharing one server are kept apart even when a request omits the branch; PIN sign-in locks per account. Allergy notes survive merging and splitting orders. See [CHANGELOG-1.47.3](docs/CHANGELOG-1.47.3.md). Earlier in 1.47.2: first-run setup needs a server-side setup token, sign-up stays closed after the first owner, and the app asks search engines not to index it. See [FIRST-RUN-SETUP](docs/FIRST-RUN-SETUP.md).
 
 ### What's new in 1.47.0
 
@@ -524,6 +526,8 @@ docs/           Screenshots and supplementary docs
 
 ## Documentation
 
+- [Set up transactional email with SendLayer](docs/sendlayer-email.md) (optional SMTP provider; each installation uses its own account).
+
 | Doc | What's in it |
 |---|---|
 | [`PROJECT.md`](./PROJECT.md) | Source of truth — full vision, non-negotiable principles, complete 20-module scope, current status |
@@ -573,6 +577,10 @@ docs/           Screenshots and supplementary docs
   negative rather than fail a paid order over a recipe-modeling gap; waste
   logging uses the same function with `allowNegative: false`, since it has
   no such urgency. See `apps/backend/src/modules/inventory/stock.service.ts`.
+
+## Email sponsor
+
+**Powered by [SendLayer](https://sendlayer.com/?utm_source=orderrestro&utm_campaign=opensource-sponsorship).** SendLayer sponsors OrderRestro with email service for the project. Self-hosted users can choose SendLayer or another SMTP provider. See the [SendLayer setup guide](docs/sendlayer-email.md).
 
 ## Sponsor OrderRestro
 

@@ -40,6 +40,7 @@ import {
   round2,
   toEffectiveInclusiveUnitPrice,
 } from './pricing';
+import { joinOrderNotes } from './order-notes';
 import {
   affordableLoyaltyPoints,
   computeBill,
@@ -2776,12 +2777,22 @@ export class OrdersService {
       // checkout time for the merged bill, same as any other order.
       const totals = computeOrderTotals(lines);
 
+      // The source's items (and any allergy warning written on its order) now live
+      // on the target; the kitchen only reads the target's notes from here on.
       const result = await tx.order.update({
         where: { id: targetOrderId },
         data: {
           subtotal: totals.subtotal,
           taxAmount: totals.taxAmount,
           totalAmount: totals.subtotal,
+          ...(source.notes?.trim()
+            ? {
+                notes: joinOrderNotes(
+                  target.notes,
+                  `${source.orderNumber}: ${source.notes}`,
+                ),
+              }
+            : {}),
         },
         include: { items: true },
       });
@@ -2790,7 +2801,10 @@ export class OrdersService {
         where: { id: sourceOrderId },
         data: {
           status: 'CANCELLED',
-          notes: `Merged into order ${target.orderNumber}`,
+          notes: joinOrderNotes(
+            `Merged into order ${target.orderNumber}`,
+            source.notes,
+          ),
         },
       });
 
@@ -2887,7 +2901,7 @@ export class OrdersService {
           guestCount: order.guestCount,
           customerId: order.customerId,
           guestName: order.guestName,
-          notes: `Split from ${order.orderNumber}`,
+          notes: joinOrderNotes(order.notes, `Split from ${order.orderNumber}`),
           clientRequestId: `split:${dto.requestId}`,
           createdById: userId,
           subtotal: 0,

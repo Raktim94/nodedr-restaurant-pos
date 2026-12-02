@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -152,11 +153,10 @@ export class PaymentGatewaysController {
     @Param('provider') provider: string,
     @Param('mode') m: string,
   ) {
-    return this.svc.removeCredentials(
-      u.restaurantId,
-      provider,
-      mode.parse(m.toUpperCase()),
-    );
+    const parsed = mode.safeParse(m.toUpperCase());
+    if (!parsed.success)
+      throw new BadRequestException('mode must be TEST or LIVE');
+    return this.svc.removeCredentials(u.restaurantId, provider, parsed.data);
   }
 
   @Auth('settings.manage')

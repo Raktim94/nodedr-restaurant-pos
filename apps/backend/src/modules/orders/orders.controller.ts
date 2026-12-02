@@ -105,7 +105,12 @@ function toKotOrder(order: ReceiptData): EscposKotOrder {
     table: order.table
       ? { label: order.table.name ?? `#${order.table.number}` }
       : null,
-    customer: order.customer ? { name: order.customer.name ?? 'Guest' } : null,
+    customer: order.customer
+      ? { name: order.customer.name ?? 'Guest' }
+      : order.guestName
+        ? { name: order.guestName }
+        : null,
+    notes: order.notes,
     items: order.items.map((item) => ({
       nameSnapshot: item.nameSnapshot,
       quantity: item.quantity,

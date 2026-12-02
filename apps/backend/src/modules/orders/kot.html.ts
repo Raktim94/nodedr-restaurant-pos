@@ -22,6 +22,8 @@ interface KotOrder {
   createdAt: Date;
   table: { label: string } | null;
   customer: { name: string } | null;
+  /** Order-level note ("allergy: nuts"), printed above the items. */
+  notes?: string | null;
   items: {
     nameSnapshot: string;
     quantity: number;
@@ -59,6 +61,10 @@ export function buildKotHtml({
     })
     .join('');
 
+  const orderNote = order.notes?.trim()
+    ? `<p class="order-note">ORDER NOTE: ${esc(order.notes)}</p>`
+    : '';
+
   return `<!doctype html>
 <html>
 <head>
@@ -78,6 +84,7 @@ export function buildKotHtml({
   td { padding: 4px 0; vertical-align: top; word-break: break-word; }
   .qty { font-weight: 700; white-space: nowrap; padding-right: 8px; width: 1%; }
   .sub { font-size: 13px; color: #444; padding-left: 4px; }
+  .order-note { font-size: 15px; font-weight: 700; border: 2px solid #111; padding: 4px 6px; margin: 4px 0; word-break: break-word; }
   .note { font-size: 13px; font-weight: 600; color: #111; padding-left: 4px; }
   @page { size: 80mm auto; margin: 0; }
   @media print {
@@ -101,6 +108,7 @@ export function buildKotHtml({
       ${order.customer ? `<br>Guest: ${esc(order.customer.name)}` : ''}
     </p>
     <hr class="rule">
+    ${orderNote}
     <table>
       <tbody>${itemRows}</tbody>
     </table>

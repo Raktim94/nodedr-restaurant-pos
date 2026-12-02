@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 
 // Phase 1 tenancy check: a branch belongs to exactly one restaurant, and a
@@ -11,7 +15,18 @@ import { PrismaService } from '../../prisma/prisma.service';
 export class BranchAccessService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async assertAccess(restaurantId: string, branchId: string): Promise<void> {
+  // `branchId` arrives straight from `?branchId=` and is typed `string` only by
+  // convention. Left out, it is `undefined`, and Prisma silently DROPS an
+  // undefined filter: `where: { id: undefined, restaurantId }` matches any of
+  // the caller's own branches and passes, and the service that follows runs
+  // `where: { branchId: undefined }`, which is unscoped across every tenant.
+  // `?branchId[not]=x` and `?branchId[]=a` arrive as an object or array, which
+  // Prisma treats as a filter. Only one non-empty string is a branch id, so
+  // reject everything else before it reaches a query.
+  async assertAccess(restaurantId: string, branchId: unknown): Promise<void> {
+    if (typeof branchId !== 'string' || branchId.length === 0) {
+      throw new BadRequestException('branchId is required');
+    }
     const branch = await this.prisma.branch.findFirst({
       where: { id: branchId, restaurantId },
       select: { id: true },
