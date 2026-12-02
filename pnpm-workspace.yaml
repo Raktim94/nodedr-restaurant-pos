@@ -6,6 +6,8 @@ overrides:
   # GHSA-ghv9-86vm-4v8m (critical) and GHSA-v775-f652-7rv6 (Engine.IO DoS), both transitive.
   cross-spawn: ^7.1.2
   engine.io: ^6.6.13
+  # GHSA-37g9-w4hg-h9qr: Socket.IO's adapter and Engine.IO client still request ws ~8.21.0.
+  ws: ^8.23.0
   # Command injection / path traversal / prototype pollution advisories; reached only through the shadcn dev CLI.
   systeminformation: ^5.33.23
   # ReDoS in Schema.TemplateLiteral (<=3.22.0); reached only through prisma's config loader.
