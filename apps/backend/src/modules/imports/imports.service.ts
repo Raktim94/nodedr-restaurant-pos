@@ -447,27 +447,12 @@ export class ImportsService {
           })),
         });
       }
-      // Group rows by the exact set of columns they change, then one
-      // updateMany per group. This collapses the per-row UPDATE N+1 into a
-      // handful of statements while keeping Prisma's type handling and
-      // implicit updatedAt bump (a raw-SQL batch would need both by hand).
-      const groups = new Map<
-        string,
-        { ids: string[]; data: (typeof updates)[number]['data'] }
-      >();
+      // Each row carries its own values (name, price, ...), so these stay
+      // per-row updates: an updateMany would apply one row's values to all.
       for (const u of updates) {
         if (u.stationName)
           u.data.stationId = stationId.get(lower(u.stationName));
-        const keys = Object.keys(u.data)
-          .filter((k) => u.data[k as keyof typeof u.data] !== undefined)
-          .sort()
-          .join('|');
-        const group = groups.get(keys) ?? { ids: [], data: u.data };
-        group.ids.push(u.id);
-        groups.set(keys, group);
-      }
-      for (const { ids, data } of groups.values()) {
-        await db.menuItem.updateMany({ where: { id: { in: ids } }, data });
+        await db.menuItem.update({ where: { id: u.id }, data: u.data });
       }
     }
     return {
@@ -631,14 +616,9 @@ export class ImportsService {
           }));
         if (moves.length) await db.stockMovement.createMany({ data: moves });
       }
-      // Same N+1 collapse as the menu path: group by the exact changed-column
-      // set, one updateMany per group, and a single createMany for every
-      // opening-stock ledger row (the currentStock write stays in this same
-      // transaction, so cache and ledger cannot diverge).
-      const groups = new Map<
-        string,
-        { ids: string[]; data: (typeof updates)[number]['data'] }
-      >();
+      // Per-row updates (each row has its own values); only the opening-stock
+      // ledger rows are batched into a single createMany. The currentStock
+      // write stays in this same transaction, so cache and ledger cannot diverge.
       const moves: {
         branchId: string;
         ingredientId: string;
@@ -648,17 +628,13 @@ export class ImportsService {
         createdById: string;
       }[] = [];
       for (const u of updates) {
-        const data = {
-          ...u.data,
-          ...(u.opening ? { currentStock: u.opening } : {}),
-        };
-        const keys = Object.keys(data)
-          .filter((k) => data[k as keyof typeof data] !== undefined)
-          .sort()
-          .join('|');
-        const group = groups.get(keys) ?? { ids: [], data };
-        group.ids.push(u.id);
-        groups.set(keys, group);
+        await db.ingredient.update({
+          where: { id: u.id },
+          data: {
+            ...u.data,
+            ...(u.opening ? { currentStock: u.opening } : {}),
+          },
+        });
         if (u.opening) {
           moves.push({
             branchId,
@@ -669,9 +645,6 @@ export class ImportsService {
             createdById: userId,
           });
         }
-      }
-      for (const { ids, data } of groups.values()) {
-        await db.ingredient.updateMany({ where: { id: { in: ids } }, data });
       }
       if (moves.length) await db.stockMovement.createMany({ data: moves });
     }
