@@ -1424,7 +1424,7 @@
   "Live order tickets by station": "Bons de commande en temps réel par poste",
   "Live payment": "Paiement réel",
   "Live tables": "Tables en temps réel",
-  "Live updates are paused - reconnecting. Tickets still refresh every few seconds; nothing is lost.": "Reconnexion au service en temps réel. Les bons restent actualisés toutes les quelques secondes sans perte de données.",
+  "Live updates are paused - reconnecting. Tickets may be out of date. On a phone, status changes are saved on this phone and sent when the connection is back; printing and rejecting still need a connection.": "Mises à jour en temps réel suspendues ; reconnexion en cours. Les bons peuvent être obsolètes. Sur le téléphone, les changements de statut sont enregistrés sur l'appareil et envoyés au retour de la connexion ; l'impression et le refus nécessitent toujours une connexion.",
   "Live webhook URL": "URL du webhook de production",
   "Live — customers are charged real money": "Production : les clients sont réellement débités",
   "Loaded:": "Chargé :",

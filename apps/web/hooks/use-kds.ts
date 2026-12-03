@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
 import { isNativeApp } from "@/lib/native";
-import { isNetworkError, outbox } from "@/lib/outbox";
+import { isQueueableError, outbox } from "@/lib/outbox";
 
 export interface KotTicket {
   id: string;
@@ -98,7 +98,7 @@ export function useUpdateKotStatus(branchId: string | null) {
         return await api.patch(path, { status }, { signal: AbortSignal.timeout(15_000) });
       } catch (e) {
         // No connection: keep the step on the phone and send it, in order, when the server is back.
-        if (!isNativeApp() || !isNetworkError(e)) throw e;
+        if (!isNativeApp() || !isQueueableError(e)) throw e;
         const saved = outbox.add({
           method: "PATCH",
           path,
@@ -218,7 +218,7 @@ export function useSetKotPriority(branchId: string | null) {
       try {
         return await api.patch(path, { isPriority }, { signal: AbortSignal.timeout(15_000) });
       } catch (e) {
-        if (!isNativeApp() || !isNetworkError(e)) throw e;
+        if (!isNativeApp() || !isQueueableError(e)) throw e;
         const saved = outbox.add({
           method: "PATCH",
           path,

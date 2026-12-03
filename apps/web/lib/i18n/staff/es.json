@@ -1423,7 +1423,7 @@
   "Live order tickets by station": "Comandas en tiempo real por puesto",
   "Live payment": "Pago real",
   "Live tables": "Mesas en tiempo real",
-  "Live updates are paused - reconnecting. Tickets still refresh every few seconds; nothing is lost.": "Reconectando con el servicio en tiempo real. Las comandas se siguen actualizando cada pocos segundos sin pérdida de datos.",
+  "Live updates are paused - reconnecting. Tickets may be out of date. On a phone, status changes are saved on this phone and sent when the connection is back; printing and rejecting still need a connection.": "Actualizaciones en tiempo real pausadas; reconectando. Las comandas pueden estar desactualizadas. En el teléfono, los cambios de estado se guardan en el dispositivo y se envían cuando vuelva la conexión; imprimir y rechazar siguen necesitando conexión.",
   "Live webhook URL": "URL del webhook de producción",
   "Live — customers are charged real money": "Producción: se realizan cobros reales a los clientes",
   "Loaded:": "Cargado:",
