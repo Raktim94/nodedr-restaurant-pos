@@ -21,6 +21,7 @@ import {
   type KotTicket,
 } from "@/hooks/use-kds";
 import { cn } from "@/lib/utils";
+import { clearFocusPending, consumeFocusPending, markFocusPending } from "@/lib/kds-focus";
 
 const STATUS_LABEL: Record<string, string> = {
   NEW: "Accept",
@@ -30,10 +31,6 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const REJECT_REASONS = ["Out of stock", "Item unavailable", "Kitchen too busy", "Equipment problem"];
-
-// Tickets pending a focus restore after a status change. Module-level so the
-// intent survives the card remounting in another column.
-const pendingFocus = new Set<string>();
 
 // A ticket this young is new enough to draw the eye (and it stops on its own).
 const FRESH_MINUTES = 2;
@@ -79,9 +76,8 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
   // effect keyed on the ticket's status focuses the next button once it lands.
   const nextStatusRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (pendingFocus.has(ticket.id) && nextStatusRef.current) {
+    if (nextStatusRef.current && consumeFocusPending(ticket.id)) {
       nextStatusRef.current.focus();
-      pendingFocus.delete(ticket.id);
     }
   }, [ticket.id, ticket.status]);
   // Rejecting before cooking starts is for anyone on the kitchen screen; food
@@ -219,28 +215,33 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
             ref={nextStatusRef}
             className="h-12 w-full text-base"
             disabled={updateStatus.isPending}
-            onClick={() =>
+            onClick={() => {
+              // Set the intent before mutate: React Query skips per-call
+              // callbacks once the calling component unmounts, and the card
+              // remounts when its status moves it to another column.
+              markFocusPending(ticket.id);
               updateStatus.mutate(
                 { id: ticket.id, status: nextStatus },
                 {
-                  onError: (err) =>
+                  onError: (err) => {
+                    // The status did not change, so nothing will move and the
+                    // effect must not steal focus on a later update.
+                    clearFocusPending(ticket.id);
                     toast.error(
                       err instanceof ApiError
                         ? err.message
                         : t("Could not update the ticket. Check the connection and try again."),
-                    ),
+                    );
+                  },
                   onSuccess: (res) => {
                     if (res === null)
                       toast.success(
                         t("Saved on this phone - it will be sent when the connection is back"),
                       );
-                    // Mark for focus restore; the effect (which survives the
-                    // card moving columns) will focus the next status button.
-                    pendingFocus.add(ticket.id);
                   },
                 },
-              )
-            }
+              );
+            }}
           >
             {updateStatus.isPending ? t("Updating…") : fmt.label(STATUS_LABEL[ticket.status])}
           </Button>
