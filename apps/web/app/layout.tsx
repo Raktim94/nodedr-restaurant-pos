@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AppProviders } from "@/components/providers/app-providers";
-import { CspNonceProvider } from "@/components/csp-nonce-provider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -32,25 +30,15 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // Read CSP nonce from headers (set by middleware)
-  const headersList = await headers();
-  const nonce = headersList.get("x-csp-nonce") ?? "";
-
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-      suppressHydrationWarning
-    >
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
-        <CspNonceProvider nonce={nonce}>
-          <AppProviders>{children}</AppProviders>
-        </CspNonceProvider>
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   );

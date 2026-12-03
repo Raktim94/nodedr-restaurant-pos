@@ -30,12 +30,15 @@ const CSP_DIRECTIVES = [
   "form-action 'self'",
 ];
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const nonce = generateNonce();
   const csp = CSP_DIRECTIVES.map((d) => d.replace("{NONCE}", nonce)).join("; ");
 
-  // Pass the nonce to Next.js on the REQUEST. The root layout reads it from
-  // headers().get('x-csp-nonce') and injects it into its own scripts.
+  // Pass the nonce to Next.js on the REQUEST so Next.js can inject it into its
+  // own scripts automatically (it extracts the nonce from the request's CSP
+  // header). We also expose it as x-csp-nonce for any future <script nonce>
+  // usage; reading headers() in the root layout makes every page dynamic,
+  // which is fine for our standalone server but should be noted.
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("Content-Security-Policy", csp);
   requestHeaders.set("x-csp-nonce", nonce);
