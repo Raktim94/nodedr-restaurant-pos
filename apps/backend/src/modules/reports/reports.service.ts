@@ -48,6 +48,11 @@ export const REPORT_CATALOG = [
     title: 'Inventory valuation',
     group: 'Inventory',
   },
+  {
+    key: 'production-variance',
+    title: 'Production variance (expected vs actual)',
+    group: 'Inventory',
+  },
 ] as const;
 
 // Reports that expose revenue / sales totals. They need the dedicated
@@ -806,6 +811,88 @@ export class ReportsService {
           [...by.entries()]
             .sort((a, b) => b[1].cost - a[1].cost)
             .map(([k, r]) => [k, r.n, round2(r.cost)]),
+        );
+      }
+
+      case 'production-variance': {
+        // Theoretical (recipe-expected) vs actual ingredient consumption across
+        // posted production vouchers in the range. Reads figures frozen at
+        // posting; draft and reversed vouchers never appear.
+        const entries = await this.prisma.productionEntry.findMany({
+          where: {
+            branchId,
+            status: 'POSTED',
+            producedAt: range,
+          },
+          orderBy: [{ producedAt: 'asc' }, { entryNo: 'asc' }],
+          take: 2000,
+          include: {
+            lines: {
+              where: { role: 'INPUT' },
+              include: { ingredient: { select: { name: true, unit: true } } },
+              orderBy: { id: 'asc' },
+            },
+          },
+        });
+        const byIng = new Map<
+          string,
+          {
+            name: string;
+            unit: string;
+            expected: number;
+            actual: number;
+            voucherCount: number;
+          }
+        >();
+        for (const e of entries) {
+          for (const l of e.lines) {
+            const existing = byIng.get(l.ingredientId) ?? {
+              name: l.ingredient.name,
+              unit: l.ingredient.unit,
+              expected: 0,
+              actual: 0,
+              voucherCount: 0,
+            };
+            existing.expected += Number(l.expectedQuantity ?? 0);
+            existing.actual += Number(l.quantity);
+            existing.voucherCount++;
+            byIng.set(l.ingredientId, existing);
+          }
+        }
+        const rows = [...byIng.entries()]
+          .map(([, i]) => {
+            const variance = i.actual - i.expected;
+            return [
+              i.name,
+              i.unit,
+              round2(i.expected),
+              round2(i.actual),
+              round2(variance),
+              i.expected > 0 ? round2((variance / i.expected) * 100) : 0,
+              i.voucherCount,
+            ];
+          })
+          .sort((a, b) => Math.abs(Number(b[4])) - Math.abs(Number(a[4])));
+        return out(
+          [
+            'Ingredient',
+            'Unit',
+            'Expected qty',
+            'Actual qty',
+            'Variance',
+            'Variance %',
+            'Vouchers',
+          ],
+          rows,
+          [
+            'Total',
+            '',
+            round2(rows.reduce((a, r) => a + Number(r[2]), 0)),
+            round2(rows.reduce((a, r) => a + Number(r[3]), 0)),
+            round2(rows.reduce((a, r) => a + Number(r[4]), 0)),
+            '',
+            '',
+          ],
         );
       }
 
