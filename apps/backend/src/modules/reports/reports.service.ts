@@ -53,6 +53,11 @@ export const REPORT_CATALOG = [
     title: 'Production variance (expected vs actual)',
     group: 'Inventory',
   },
+  {
+    key: 'sales-variance',
+    title: 'Sales vs actual ingredient usage',
+    group: 'Inventory',
+  },
 ] as const;
 
 // Reports that expose revenue / sales totals. They need the dedicated
@@ -73,6 +78,8 @@ export const SALES_REPORT_KEYS: ReadonlySet<string> = new Set([
   'customers',
   'retention',
   'staff-sales',
+  // Sales-derived ingredient usage: revenue-adjacent, needs the sales view.
+  'sales-variance',
 ]);
 
 function reportPermission(key: string): string | undefined {
@@ -880,6 +887,166 @@ export class ReportsService {
             'Vouchers without expected qty',
           ],
           rows,
+        );
+      }
+
+      case 'sales-variance': {
+        // Theoretical ingredient usage implied by paid sales vs what the stock
+        // ledger actually consumed, per ingredient over the date range.
+        // Theoretical uses the recipe version snapshotted on each OrderItem at
+        // sale time (recipeVersion), so a later recipe edit never rewrites
+        // history; lines whose snapped version no longer matches the active
+        // recipe are excluded rather than silently producing wrong numbers.
+        const [orderItems, stockMovements, ingredients] = await Promise.all([
+          this.prisma.orderItem.findMany({
+            where: {
+              order: { branchId, status: 'PAID', billedAt: range },
+              status: { not: 'CANCELLED' },
+              recipeVersion: { not: null },
+            },
+            select: {
+              id: true,
+              quantity: true,
+              portionRatio: true,
+              recipeVersion: true,
+              menuItem: { select: { stockIngredientId: true } },
+            },
+          }),
+          this.prisma.stockMovement.findMany({
+            where: { branchId, createdAt: range },
+            select: {
+              ingredientId: true,
+              quantity: true,
+              type: true,
+            },
+          }),
+          this.prisma.ingredient.findMany({
+            where: { branchId },
+            select: { id: true, name: true, unit: true },
+          }),
+        ]);
+        const ingById = new Map(
+          ingredients.map((i) => [i.id, { name: i.name, unit: i.unit }]),
+        );
+
+        // One findMany for every stock ingredient on the sold lines (the same
+        // batching the order path uses); highest active version first wins.
+        const stockIngIds = [
+          ...new Set(
+            orderItems
+              .map((oi) => oi.menuItem.stockIngredientId)
+              .filter((id): id is string => id != null),
+          ),
+        ];
+        const recipes = stockIngIds.length
+          ? await this.prisma.productRecipe.findMany({
+              where: {
+                branchId,
+                outputIngredientId: { in: stockIngIds },
+                isActive: true,
+              },
+              include: {
+                lines: {
+                  include: {
+                    ingredient: {
+                      select: { id: true, name: true, unit: true },
+                    },
+                  },
+                  orderBy: { id: 'asc' },
+                },
+              },
+              orderBy: [{ outputIngredientId: 'asc' }, { version: 'desc' }],
+            })
+          : [];
+        const recipeByStockIng = new Map<string, (typeof recipes)[number]>();
+        for (const r of recipes) {
+          if (!recipeByStockIng.has(r.outputIngredientId)) {
+            recipeByStockIng.set(r.outputIngredientId, r);
+          }
+        }
+
+        // Theoretical: Σ(OrderItem.quantity × portionRatio × recipeLine.quantity)
+        // grouped by ingredient, at the recipe version snapped at sale time.
+        const theoreticalByIng = new Map<
+          string,
+          {
+            theoretical: number;
+            lineCount: number;
+          }
+        >();
+        for (const oi of orderItems) {
+          const stockIngId = oi.menuItem.stockIngredientId;
+          if (!stockIngId) continue;
+          const recipe = recipeByStockIng.get(stockIngId);
+          if (!recipe || recipe.version !== oi.recipeVersion) continue;
+          const qty = Number(oi.quantity) * Number(oi.portionRatio);
+          for (const line of recipe.lines) {
+            const key = line.ingredientId;
+            const existing = theoreticalByIng.get(key) ?? {
+              theoretical: 0,
+              lineCount: 0,
+            };
+            existing.theoretical += qty * Number(line.quantity);
+            existing.lineCount++;
+            theoreticalByIng.set(key, existing);
+          }
+        }
+
+        // Actual: production-use movements are the stock ledger's record of
+        // ingredients consumed to make what was sold.
+        const actualByIng = new Map<string, { quantity: number }>();
+        for (const m of stockMovements) {
+          if (m.type === 'PRODUCTION_USE') {
+            const existing = actualByIng.get(m.ingredientId) ?? { quantity: 0 };
+            existing.quantity += Number(m.quantity);
+            actualByIng.set(m.ingredientId, existing);
+          }
+        }
+
+        // Union of ingredients with either theoretical or actual usage.
+        const allKeys = new Set([
+          ...theoreticalByIng.keys(),
+          ...actualByIng.keys(),
+        ]);
+        const rows = [...allKeys].map((key) => {
+          const t = theoreticalByIng.get(key);
+          const a = actualByIng.get(key);
+          const info = ingById.get(key) ?? { name: key, unit: '' };
+          const theoretical = t?.theoretical ?? 0;
+          const actual = a?.quantity ?? 0;
+          const variance = actual - theoretical;
+          return [
+            info.name,
+            info.unit,
+            round2(theoretical),
+            round2(actual),
+            round2(variance),
+            theoretical > 0 ? round2((variance / theoretical) * 100) : 0,
+            t?.lineCount ?? 0,
+          ];
+        });
+        rows.sort((a, b) => Math.abs(Number(b[4])) - Math.abs(Number(a[4])));
+
+        return out(
+          [
+            'Ingredient',
+            'Unit',
+            'Theoretical (from sales)',
+            'Actual (stock ledger)',
+            'Variance',
+            'Variance %',
+            'Order lines',
+          ],
+          rows,
+          [
+            'Total',
+            '',
+            round2(rows.reduce((a, r) => a + Number(r[2]), 0)),
+            round2(rows.reduce((a, r) => a + Number(r[3]), 0)),
+            round2(rows.reduce((a, r) => a + Number(r[4]), 0)),
+            '',
+            '',
+          ],
         );
       }
 

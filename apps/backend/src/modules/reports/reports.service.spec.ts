@@ -174,3 +174,124 @@ describe('ReportsService production-variance', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 });
+
+// --- sales-variance -------------------------------------------------------
+// Theoretical usage comes from paid lines snapshotted with a recipeVersion;
+// only lines whose snapped version matches the active recipe are counted.
+
+function makeSales(
+  orderItems: unknown[],
+  recipes: unknown[],
+  movements: unknown[] = [],
+) {
+  const stockIngredients = [
+    { id: 'ing-tomato', name: 'Tomato', unit: 'KG' },
+    { id: 'ing-onion', name: 'Onion', unit: 'KG' },
+  ];
+  const prisma = {
+    orderItem: { findMany: jest.fn().mockResolvedValue(orderItems) },
+    productRecipe: { findMany: jest.fn().mockResolvedValue(recipes) },
+    stockMovement: { findMany: jest.fn().mockResolvedValue(movements) },
+    ingredient: { findMany: jest.fn().mockResolvedValue(stockIngredients) },
+  };
+  const svc = new ReportsService(
+    prisma as never,
+    { tzForBranch: () => Promise.resolve('Asia/Kolkata') } as never,
+    {} as never,
+  );
+  const run = () => svc.run('sales-variance', 'b1', '2026-12-01', '2026-12-02');
+  return { svc, run, prisma };
+}
+
+const salesRecipe = {
+  id: 'rp-1',
+  branchId: 'b1',
+  outputIngredientId: 'stock-1',
+  version: 1,
+  isActive: true,
+  name: 'Tomato Sauce',
+  baseOutputQty: new Prisma.Decimal(10),
+  lines: [
+    {
+      ingredientId: 'ing-tomato',
+      ingredient: { id: 'ing-tomato', name: 'Tomato', unit: 'KG' },
+      quantity: new Prisma.Decimal(0.5),
+    },
+    {
+      ingredientId: 'ing-onion',
+      ingredient: { id: 'ing-onion', name: 'Onion', unit: 'KG' },
+      quantity: new Prisma.Decimal(0.2),
+    },
+  ],
+};
+
+const salesOrderItem = {
+  id: 'oi-1',
+  quantity: 2,
+  portionRatio: new Prisma.Decimal(1),
+  recipeVersion: 1,
+  menuItem: { stockIngredientId: 'stock-1' },
+};
+
+describe('ReportsService sales-variance', () => {
+  it('computes theoretical vs actual variance per ingredient', async () => {
+    const { run } = makeSales(
+      [salesOrderItem],
+      [salesRecipe],
+      [
+        {
+          ingredientId: 'ing-tomato',
+          quantity: new Prisma.Decimal(1.5),
+          type: 'PRODUCTION_USE',
+        },
+        {
+          ingredientId: 'ing-onion',
+          quantity: new Prisma.Decimal(0.3),
+          type: 'PRODUCTION_USE',
+        },
+      ],
+    );
+    expect((await run()).rows).toEqual([
+      ['Tomato', 'KG', 1, 1.5, 0.5, 50, 1],
+      ['Onion', 'KG', 0.4, 0.3, -0.1, -25, 1],
+    ]);
+  });
+
+  it('only counts lines whose snapped recipe version is still active', async () => {
+    const { run } = makeSales(
+      [{ ...salesOrderItem, recipeVersion: 2 }],
+      [salesRecipe],
+    );
+    expect((await run()).rows).toEqual([]);
+  });
+
+  it('ignores non-consumption stock movements', async () => {
+    const { run } = makeSales(
+      [],
+      [],
+      [
+        {
+          ingredientId: 'ing-tomato',
+          quantity: new Prisma.Decimal(100),
+          type: 'RECEIPT',
+        },
+        {
+          ingredientId: 'ing-tomato',
+          quantity: new Prisma.Decimal(100),
+          type: 'ADJUSTMENT',
+        },
+      ],
+    );
+    expect((await run()).rows).toEqual([]);
+  });
+
+  it('is a sales report: needs dashboard.sales.view, not just reports.access', () => {
+    expect(canViewReport(['reports.access'], 'sales-variance')).toBe(false);
+    expect(
+      canViewReport(
+        ['reports.access', 'dashboard.sales.view'],
+        'sales-variance',
+      ),
+    ).toBe(true);
+  });
+});

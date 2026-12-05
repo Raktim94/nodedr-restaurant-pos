@@ -300,6 +300,10 @@ export class OrdersService {
       }
     }
 
+    const recipeVersionByStockIng = await this.recipeVersionByStockIngredient(
+      branchId,
+      menuItemById,
+    );
     const lineInputs = dto.items.map((cartItem) =>
       this.buildLine(
         cartItem,
@@ -307,6 +311,7 @@ export class OrdersService {
         modifierById,
         taxMode,
         channel !== 'ONLINE',
+        recipeVersionByStockIng,
       ),
     );
     const totals = computeOrderTotals(lineInputs.map((l) => l.priced));
@@ -455,6 +460,7 @@ export class OrdersService {
               nameSnapshot: line.menuItem.name,
               unitPriceSnapshot: line.menuItem.price,
               taxRateSnapshot: line.menuItem.taxRatePercent,
+              recipeVersion: line.menuItem.recipeVersion,
               quantity: line.cartItem.quantity,
               lineTotal: line.priced.lineTotal,
               kitchenNote: line.cartItem.kitchenNote,
@@ -599,6 +605,10 @@ export class OrdersService {
       throw new BadRequestException('One or more modifiers are invalid');
     }
 
+    const recipeVersionByStockIng = await this.recipeVersionByStockIngredient(
+      branchId,
+      menuItemById,
+    );
     const lineInputs = items.map((cartItem) =>
       this.buildLine(
         cartItem,
@@ -606,6 +616,7 @@ export class OrdersService {
         modifierById,
         taxMode,
         !options.websiteOnly && !options.enforceModifierLimits,
+        recipeVersionByStockIng,
       ),
     );
 
@@ -621,6 +632,7 @@ export class OrdersService {
               nameSnapshot: line.menuItem.name,
               unitPriceSnapshot: line.menuItem.price,
               taxRateSnapshot: line.menuItem.taxRatePercent,
+              recipeVersion: line.menuItem.recipeVersion,
               quantity: line.cartItem.quantity,
               lineTotal: line.priced.lineTotal,
               kitchenNote: line.cartItem.kitchenNote,
@@ -2934,6 +2946,7 @@ export class OrdersService {
             nameSnapshot: item.nameSnapshot,
             unitPriceSnapshot: item.unitPriceSnapshot,
             taxRateSnapshot: item.taxRateSnapshot,
+            recipeVersion: item.recipeVersion,
             quantity: q,
             lineTotal: moved,
             kitchenNote: item.kitchenNote,
@@ -2981,12 +2994,45 @@ export class OrdersService {
     return this.getOrder(branchId, created.id);
   }
 
+  /**
+   * One query for every stock ingredient on the cart: the active
+   * ProductRecipe version per stock ingredient id, snapped onto each order
+   * line at sale time (null when the item has no stock ingredient or no
+   * active recipe). Batched here so buildLine stays pure and order creation
+   * does not issue one recipe query per cart line.
+   */
+  private async recipeVersionByStockIngredient(
+    branchId: string,
+    menuItemById: Map<string, Prisma.MenuItemGetPayload<Record<string, never>>>,
+  ): Promise<Map<string, number>> {
+    const ids = [
+      ...new Set(
+        [...menuItemById.values()]
+          .map((m) => m.stockIngredientId)
+          .filter((id): id is string => id != null),
+      ),
+    ];
+    const byStock = new Map<string, number>();
+    if (!ids.length) return byStock;
+    const recipes = await this.prisma.productRecipe.findMany({
+      where: { branchId, outputIngredientId: { in: ids }, isActive: true },
+      select: { outputIngredientId: true, version: true },
+      orderBy: [{ outputIngredientId: 'asc' }, { version: 'desc' }],
+    });
+    for (const r of recipes) {
+      if (!byStock.has(r.outputIngredientId))
+        byStock.set(r.outputIngredientId, r.version);
+    }
+    return byStock;
+  }
+
   private buildLine(
     cartItem: CartItemDto,
     menuItemById: Map<string, Prisma.MenuItemGetPayload<Record<string, never>>>,
     modifierById: Map<string, Prisma.ModifierGetPayload<Record<string, never>>>,
     taxMode: TaxMode,
     allowCustomPortion: boolean,
+    recipeVersionByStockIng: Map<string, number> = new Map(),
   ) {
     const menuItem = menuItemById.get(cartItem.menuItemId);
     if (!menuItem) throw new BadRequestException('Menu item not found');
@@ -3060,6 +3106,11 @@ export class OrdersService {
         // names are printed under the item, so they are not double-counted.
         price: unitPriceInclusive,
         taxRatePercent,
+        // Active recipe version for this item's stock ingredient, looked up
+        // once per order (batched); null when there is none.
+        recipeVersion: menuItem.stockIngredientId
+          ? (recipeVersionByStockIng.get(menuItem.stockIngredientId) ?? null)
+          : null,
       },
       selectedModifiers,
       priced,

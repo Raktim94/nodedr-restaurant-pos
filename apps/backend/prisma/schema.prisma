@@ -1856,6 +1856,10 @@ model OrderItem {
   // kiosks and customers and a cost must never travel with them.
   portion      String? // HALF | FULL | CUSTOM as ordered; null for plain items
   portionRatio Decimal        @default(1) @db.Decimal(5, 3)
+  // Snapshot of the ProductRecipe.version active when this line was sold, so
+  // sales-based theoretical consumption can be reconstructed after later
+  // recipe edits. Null = no active recipe recorded (older orders).
+  recipeVersion Int?
   cost         OrderItemCost?
 
   modifiers    OrderItemModifier[]
