@@ -267,6 +267,8 @@
   "signup.invalidEmail": "Saisissez une adresse e-mail valide.",
   "Show password": "Afficher le mot de passe",
   "Hide password": "Masquer le mot de passe",
+  "Hold ticket": "Mettre le bon en attente",
+  "Fire": "Lancer",
   "Dismiss message": "Fermer le message",
   "Invalid login ID or password": "Adresse e-mail, numéro de téléphone ou mot de passe incorrect",
   "Too many incorrect codes. Try again in 15 minutes.": "Trop de codes incorrects. Réessayez dans 15 minutes.",

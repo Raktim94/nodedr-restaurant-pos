@@ -13,6 +13,7 @@ import { ReasonDialog } from "@/components/orders/reason-dialog";
 import { useCallBuzzer } from "@/hooks/use-paging";
 import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import {
+  HOLD_STATUS,
   NEXT_STATUS,
   useRejectKot,
   useReprintKot,
@@ -25,6 +26,7 @@ import { clearFocusPending, consumeFocusPending, markFocusPending } from "@/lib/
 
 const STATUS_LABEL: Record<string, string> = {
   NEW: "Accept",
+  HELD: "Fire",
   ACCEPTED: "Start preparing",
   PREPARING: "Mark ready",
   READY: "Mark served",
@@ -84,8 +86,14 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
   // already on the stove is a manager's call (the server enforces the same).
   const started = ticket.status === "PREPARING";
   const canReject =
-    (ticket.status === "NEW" || ticket.status === "ACCEPTED" || started) &&
+    (ticket.status === "NEW" || ticket.status === "HELD" || ticket.status === "ACCEPTED" || started) &&
     (!started || hasPermission(me?.user, "orders.cancel"));
+  // Holding is an explicit, separate action (never the default advance step),
+  // offered only where the state machine allows it. The `kds.manage`
+  // permission gates the status endpoint server-side; hide it here for roles
+  // that cannot use it so the button is not a dead end.
+  const holdStatus = HOLD_STATUS[ticket.status];
+  const canHold = !!holdStatus && hasPermission(me?.user, "kds.manage");
 
   return (
     <Card
@@ -244,6 +252,31 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
             }}
           >
             {updateStatus.isPending ? t("Updating…") : fmt.label(STATUS_LABEL[ticket.status])}
+          </Button>
+        )}
+        {canHold && (
+          <Button
+            variant="outline"
+            className="h-11 w-full"
+            disabled={updateStatus.isPending}
+            onClick={() => {
+              markFocusPending(ticket.id);
+              updateStatus.mutate(
+                { id: ticket.id, status: holdStatus },
+                {
+                  onError: (err) => {
+                    clearFocusPending(ticket.id);
+                    toast.error(
+                      err instanceof ApiError
+                        ? err.message
+                        : t("Could not update the ticket. Check the connection and try again."),
+                    );
+                  },
+                },
+              );
+            }}
+          >
+            {t("Hold ticket")}
           </Button>
         )}
         <div className="flex items-center gap-2">

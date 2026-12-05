@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/lib/i18n/context";
 import { useStaffFormat } from "@/hooks/use-staff-format";
-import { KOT_NEXT_STATUS, type KotStatusDto } from "@nodedr-restaurant/types";
+import { KOT_HOLD_STATUS, KOT_NEXT_STATUS, type KotStatusDto } from "@nodedr-restaurant/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
@@ -117,6 +117,8 @@ export function useUpdateKotStatus(branchId: string | null) {
 }
 
 export const NEXT_STATUS = KOT_NEXT_STATUS;
+/** The explicit hold action (never the default advance step). */
+export const HOLD_STATUS = KOT_HOLD_STATUS;
 
 /** The kitchen declining a ticket; `confirmStarted` once cooking has begun. */
 export function useRejectKot(branchId: string | null) {

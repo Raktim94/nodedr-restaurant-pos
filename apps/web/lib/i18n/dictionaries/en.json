@@ -338,6 +338,8 @@
   "signup.invalidEmail": "Enter a valid email address.",
   "Show password": "Show password",
   "Hide password": "Hide password",
+  "Hold ticket": "Hold ticket",
+  "Fire": "Fire",
   "Dismiss message": "Dismiss message",
   "Invalid login ID or password": "Invalid login ID or password",
   "Too many incorrect codes. Try again in 15 minutes.": "Too many incorrect codes. Try again in 15 minutes.",

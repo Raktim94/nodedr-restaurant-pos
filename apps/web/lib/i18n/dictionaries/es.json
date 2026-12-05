@@ -338,6 +338,8 @@
   "signup.invalidEmail": "Introduce un correo electrónico válido.",
   "Show password": "Mostrar contraseña",
   "Hide password": "Ocultar contraseña",
+  "Hold ticket": "Retener comanda",
+  "Fire": "Lanzar",
   "Dismiss message": "Cerrar mensaje",
   "Invalid login ID or password": "El correo electrónico, el teléfono o la contraseña son incorrectos",
   "Too many incorrect codes. Try again in 15 minutes.": "Demasiados códigos incorrectos. Vuelve a intentarlo en 15 minutos.",
