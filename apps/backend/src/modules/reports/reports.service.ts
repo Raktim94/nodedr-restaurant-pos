@@ -912,13 +912,12 @@ export class ReportsService {
               menuItem: { select: { stockIngredientId: true } },
             },
           }),
-          this.prisma.stockMovement.findMany({
-            where: { branchId, createdAt: range },
-            select: {
-              ingredientId: true,
-              quantity: true,
-              type: true,
-            },
+          // Aggregate in PostgreSQL: only raw material used by production
+          // counts as actual usage, and a busy branch has many movements.
+          this.prisma.stockMovement.groupBy({
+            by: ['ingredientId'],
+            where: { branchId, createdAt: range, type: 'PRODUCTION_USE' },
+            _sum: { quantity: true },
           }),
           this.prisma.ingredient.findMany({
             where: { branchId },
@@ -979,7 +978,10 @@ export class ReportsService {
           if (!stockIngId) continue;
           const recipe = recipeByStockIng.get(stockIngId);
           if (!recipe || recipe.version !== oi.recipeVersion) continue;
-          const qty = Number(oi.quantity) * Number(oi.portionRatio);
+          // Recipe lines are per `baseOutputQty` of the finished item.
+          const base = Number(recipe.baseOutputQty);
+          if (!(base > 0)) continue;
+          const qty = (Number(oi.quantity) * Number(oi.portionRatio)) / base;
           for (const line of recipe.lines) {
             const key = line.ingredientId;
             const existing = theoreticalByIng.get(key) ?? {
@@ -992,15 +994,12 @@ export class ReportsService {
           }
         }
 
-        // Actual: production-use movements are the stock ledger's record of
-        // ingredients consumed to make what was sold.
+        // Actual: raw material used up by production entries (net of reversals).
         const actualByIng = new Map<string, { quantity: number }>();
         for (const m of stockMovements) {
-          if (m.type === 'PRODUCTION_USE') {
-            const existing = actualByIng.get(m.ingredientId) ?? { quantity: 0 };
-            existing.quantity += Number(m.quantity);
-            actualByIng.set(m.ingredientId, existing);
-          }
+          actualByIng.set(m.ingredientId, {
+            quantity: Math.abs(Number(m._sum.quantity ?? 0)),
+          });
         }
 
         // Union of ingredients with either theoretical or actual usage.
@@ -1038,15 +1037,6 @@ export class ReportsService {
             'Order lines',
           ],
           rows,
-          [
-            'Total',
-            '',
-            round2(rows.reduce((a, r) => a + Number(r[2]), 0)),
-            round2(rows.reduce((a, r) => a + Number(r[3]), 0)),
-            round2(rows.reduce((a, r) => a + Number(r[4]), 0)),
-            '',
-            '',
-          ],
         );
       }
 
